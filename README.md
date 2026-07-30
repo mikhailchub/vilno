@@ -48,6 +48,8 @@ Early — the repository is being built in small increments and this file grows 
 Setup steps, test credentials, and a short walkthrough arrive with the first milestone. There is
 nothing to run yet.
 
+How commits in this history are written: [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ---
 
 <sub><em>vilno</em> — «вільно»: free, as in a free slot.</sub>
