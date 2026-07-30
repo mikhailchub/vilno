@@ -1,0 +1,10 @@
+# The base compose.yaml does not publish the Postgres port: nothing on the documented
+# path needs it, and a published 5432 collides with locally installed Postgres. To reach
+# the database with psql from the host:
+#
+#   cp compose.override.yaml.example compose.override.yaml
+#
+# Compose picks the override up automatically, without flags.
+services:
+  db:
+    ports: ['${DB_PORT:-5432}:5432']

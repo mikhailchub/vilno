@@ -1,0 +1,13 @@
+# The Dockerfile copies selectively; this keeps the heavy and local-only paths out of the
+# build context so `docker compose build` does not upload them.
+.git
+node_modules
+.next
+knowledge
+tests
+.github
+.env
+.env.local
+*.tsbuildinfo
+next-env.d.ts
+compose.override.yaml

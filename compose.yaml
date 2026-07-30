@@ -1,0 +1,52 @@
+# The documented path is exactly one command: `docker compose up -d --build --wait`.
+# No profiles, no extra flags, and no published database port — psql-from-host lives in
+# compose.override.yaml.example instead.
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-vilno}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-vilno}
+      POSTGRES_DB: ${POSTGRES_DB:-vilno}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-vilno} -d ${POSTGRES_DB:-vilno}']
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  migrate:
+    build: .
+    command: ['npm', 'run', 'db:setup']
+    environment:
+      # The internal URL lives here, not in .env.example: only containers ever use it,
+      # so the reviewer never has to edit it.
+      DATABASE_URL: postgres://${POSTGRES_USER:-vilno}:${POSTGRES_PASSWORD:-vilno}@db:5432/${POSTGRES_DB:-vilno}
+      OFFICE_TZ: ${OFFICE_TZ:-Europe/Kyiv}
+    depends_on:
+      db: { condition: service_healthy }
+    restart: 'no'
+
+  web:
+    build: .
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-vilno}:${POSTGRES_PASSWORD:-vilno}@db:5432/${POSTGRES_DB:-vilno}
+      SESSION_SECRET: ${SESSION_SECRET:-dev-secret-change-me-0123456789abcdef}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      OFFICE_TZ: ${OFFICE_TZ:-Europe/Kyiv}
+      NOTIFY_BEFORE_MINUTES: ${NOTIFY_BEFORE_MINUTES:-10}
+      EMAIL_VERIFICATION: ${EMAIL_VERIFICATION:-dev}
+      DEFAULT_LOCALE: ${DEFAULT_LOCALE:-en}
+    ports: ['${WEB_PORT:-3000}:3000']
+    depends_on:
+      db: { condition: service_healthy }
+      # The application takes no traffic until migrations (and later the seed) finished.
+      migrate: { condition: service_completed_successfully }
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -qO- http://localhost:3000/api/health || exit 1']
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+volumes:
+  pgdata:
