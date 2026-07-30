@@ -27,15 +27,15 @@ commits end after the last section.
 
 ## Rules
 
-| Field | Rule |
-|---|---|
-| `type` | `feat` `fix` `chore` `docs` `test` `refactor` `perf` `build` `ci` |
-| `scope` | one of the module names below; omitted only for `chore` and `docs` |
-| `subject` | imperative, lower case after the colon, no trailing period, at most 72 characters |
-| `Changes:` | always present, at least one bullet |
-| `Verification:` | present for `feat`, `fix` and `test` |
-| bullets | start with `- `, may wrap onto indented lines, no trailing period |
-| `Co-Authored-By:` | only when there was a co-author; exact casing |
+| Field             | Rule                                                                              |
+| ----------------- | --------------------------------------------------------------------------------- |
+| `type`            | `feat` `fix` `chore` `docs` `test` `refactor` `perf` `build` `ci`                 |
+| `scope`           | one of the module names below; omitted only for `chore` and `docs`                |
+| `subject`         | imperative, lower case after the colon, no trailing period, at most 72 characters |
+| `Changes:`        | always present, at least one bullet                                               |
+| `Verification:`   | present for `feat`, `fix` and `test`                                              |
+| bullets           | start with `- `, may wrap onto indented lines, no trailing period                 |
+| `Co-Authored-By:` | only when there was a co-author; exact casing                                     |
 
 Scopes:
 

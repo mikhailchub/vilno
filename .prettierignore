@@ -1,0 +1,9 @@
+.next/
+coverage/
+next-env.d.ts
+package-lock.json
+# `next build` rewrites tsconfig.json (it re-adds compiler options and its own indentation),
+# so Prettier stays out of that file instead of fighting the build for it.
+tsconfig.json
+playwright-report/
+test-results/

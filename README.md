@@ -12,19 +12,19 @@ interface, and not by calling the API directly.
 The interesting part is not the CRUD around it. Two bookings for one room must never overlap,
 and touching bookings must not count as a conflict: 10:00–11:00 and 11:00–12:00 are two valid
 reservations, not a collision. Office hours are fixed in the office timezone, while everyone
-reads the schedule in their own. And when two people press *Book* on the same slot in the same
+reads the schedule in their own. And when two people press _Book_ on the same slot in the same
 second, exactly one reservation is done.
 
 ## Stack
 
-| | |
-|---|---|
-| Language | TypeScript |
+|             |                             |
+| ----------- | --------------------------- |
+| Language    | TypeScript                  |
 | Application | Next.js (App Router), React |
-| Database | PostgreSQL |
-| Data access | Drizzle ORM |
-| Tests | Vitest, Playwright |
-| Running it | Docker Compose |
+| Database    | PostgreSQL                  |
+| Data access | Drizzle ORM                 |
+| Tests       | Vitest, Playwright          |
+| Running it  | Docker Compose              |
 
 PostgreSQL is a deliberate pick rather than a default one. Its `EXCLUDE` constraint makes
 overlapping bookings impossible in storage, so the race between two simultaneous requests is
