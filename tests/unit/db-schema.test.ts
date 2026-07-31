@@ -56,6 +56,7 @@ function schemaColumns(table: Parameters<typeof getTableConfig>[0]): SqlColumn[]
 }
 
 const initSql = readFileSync('drizzle/0000_init.sql', 'utf8');
+const exclusionSql = readFileSync('drizzle/0001_booking_exclusion.sql', 'utf8');
 const journal = JSON.parse(readFileSync('drizzle/meta/_journal.json', 'utf8')) as {
   entries: { idx: number; tag: string }[];
 };
@@ -82,6 +83,17 @@ describe('drizzle schema against the applied DDL', () => {
       type: 'timestamp with time zone',
       notNull: true,
     });
+  });
+});
+
+describe('booking exclusion constraint', () => {
+  it('excludes overlapping ranges per room using gist', () => {
+    expect(exclusionSql).toContain('bookings_no_overlap');
+    expect(exclusionSql).toMatch(/EXCLUDE USING gist \(room_id WITH =/);
+  });
+
+  it("bounds the range as '[)', so touching bookings agree with overlaps()", () => {
+    expect(exclusionSql).toContain("tstzrange(start_at, end_at, '[)') WITH &&");
   });
 });
 
