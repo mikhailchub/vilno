@@ -1,0 +1,102 @@
+import { readFileSync } from 'node:fs';
+
+import { getTableConfig } from 'drizzle-orm/pg-core';
+import { describe, expect, it } from 'vitest';
+
+import { bookings, rooms, users } from '@/server/db/schema';
+
+// The migrations are the applied truth and src/server/db/schema.ts is what the query
+// builder believes. Nothing in the toolchain generates one from the other, so this test
+// does the comparing: a column added to the DDL and forgotten in the schema — or renamed
+// on one side only — fails here rather than at the first query against a real database.
+// It needs no database of its own, which is what §10 requires of the unit suite.
+
+type SqlColumn = { name: string; type: string; notNull: boolean };
+
+/** Postgres spellings mapped to what Drizzle reports for the same column. */
+const SQL_TYPE_ALIASES = new Map([
+  ['timestamptz', 'timestamp with time zone'],
+  ['timestamp', 'timestamp with time zone'],
+]);
+
+/**
+ * Pulls the column list out of one CREATE TABLE statement. Table-level CONSTRAINT lines are
+ * skipped: they are deliberately absent from the schema module.
+ */
+function parseCreateTable(sql: string, table: string): SqlColumn[] {
+  const start = sql.indexOf(`CREATE TABLE ${table} (`);
+  expect(start, `CREATE TABLE ${table} is missing`).toBeGreaterThanOrEqual(0);
+
+  const body = sql.slice(sql.indexOf('(', start) + 1, sql.indexOf('\n);', start));
+  const columns: SqlColumn[] = [];
+
+  for (const raw of body.split('\n')) {
+    const line = raw.replace(/--.*$/, '').trim();
+    if (line === '' || line.startsWith('CONSTRAINT') || !/^[a-z_]+\s+[a-z]/.test(line)) continue;
+
+    const [name, type] = line.replace(/,$/, '').split(/\s+/);
+    if (name === undefined || type === undefined) continue;
+
+    columns.push({
+      name,
+      type: SQL_TYPE_ALIASES.get(type) ?? type,
+      notNull: line.includes('NOT NULL') || line.includes('PRIMARY KEY'),
+    });
+  }
+
+  return columns;
+}
+
+function schemaColumns(table: Parameters<typeof getTableConfig>[0]): SqlColumn[] {
+  return getTableConfig(table).columns.map((column) => ({
+    name: column.name,
+    type: column.getSQLType(),
+    notNull: column.notNull,
+  }));
+}
+
+const initSql = readFileSync('drizzle/0000_init.sql', 'utf8');
+const journal = JSON.parse(readFileSync('drizzle/meta/_journal.json', 'utf8')) as {
+  entries: { idx: number; tag: string }[];
+};
+
+describe('drizzle schema against the applied DDL', () => {
+  it.each([
+    ['users', users],
+    ['rooms', rooms],
+    ['bookings', bookings],
+  ] as const)('%s has the same columns in both places', (name, table) => {
+    expect(schemaColumns(table)).toEqual(parseCreateTable(initSql, name));
+  });
+
+  it('keeps bookings on half-open timestamptz ranges, which the exclusion constraint needs', () => {
+    const columns = schemaColumns(bookings);
+
+    expect(columns).toContainEqual({
+      name: 'start_at',
+      type: 'timestamp with time zone',
+      notNull: true,
+    });
+    expect(columns).toContainEqual({
+      name: 'end_at',
+      type: 'timestamp with time zone',
+      notNull: true,
+    });
+  });
+});
+
+describe('migration journal', () => {
+  it('lists every migration file in order, so none is silently skipped', () => {
+    expect(journal.entries.map((entry) => entry.idx)).toEqual(
+      journal.entries.map((_entry, index) => index),
+    );
+
+    for (const entry of journal.entries) {
+      expect(() => readFileSync(`drizzle/${entry.tag}.sql`, 'utf8')).not.toThrow();
+    }
+  });
+
+  it('starts with the core schema', () => {
+    expect(journal.entries[0]?.tag).toBe('0000_init');
+  });
+});

@@ -1,0 +1,46 @@
+import 'server-only';
+
+import { integer, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+
+// The query builder's view of the schema: columns only. The applied truth is the SQL in
+// drizzle/, which also carries the constraints, indexes and the exclusion constraint that
+// has no declarative form here — repeating them would create a second copy of a fact that
+// nothing enforces. tests/unit/db-schema.test.ts compares the two on every run.
+
+export const users = pgTable('users', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  name: text('name').notNull(),
+  /** Normalised form only: lower case, trimmed (users_email_norm). */
+  email: text('email').notNull(),
+  passwordHash: text('password_hash').notNull(),
+  /** NULL means the address has not been confirmed. */
+  emailVerifiedAt: timestamp('email_verified_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const rooms = pgTable('rooms', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  /** Stable key the seed upserts on. */
+  slug: text('slug').notNull(),
+  nameEn: text('name_en').notNull(),
+  nameUk: text('name_uk').notNull(),
+  floor: integer('floor').notNull(),
+  capacity: integer('capacity').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const bookings = pgTable('bookings', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  roomId: uuid('room_id').notNull(),
+  userId: uuid('user_id').notNull(),
+  title: text('title').notNull(),
+  /** Half-open interval [startAt, endAt): touching bookings do not conflict (§5). */
+  startAt: timestamp('start_at', { withTimezone: true }).notNull(),
+  endAt: timestamp('end_at', { withTimezone: true }).notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export type UserRow = typeof users.$inferSelect;
+export type RoomRow = typeof rooms.$inferSelect;
+export type BookingRow = typeof bookings.$inferSelect;
