@@ -8,6 +8,13 @@ const compat = new FlatCompat({
   baseDirectory: dirname(fileURLToPath(import.meta.url)),
 });
 
+// Reaching src/server/** from client-side code is the one import that must never compile:
+// it would pull the pool and the session secret into the browser bundle.
+const SERVER_LAYER = {
+  group: ['server-only', '**/server', '**/server/**'],
+  message: 'Client-side code reaches the server over fetch, never by importing src/server.',
+};
+
 const config = [
   {
     ignores: [
@@ -57,6 +64,34 @@ const config = [
   {
     files: ['src/domain/time/**'],
     rules: { 'no-restricted-syntax': 'off' },
+  },
+  {
+    // Editor-speed half of §2.1: these directories are client-side by convention, so an
+    // import of the server layer is wrong there whatever the file's directives say.
+    // scripts/guard-boundary.mjs does the precise 'use client' check over every source.
+    files: ['src/components/**/*.{ts,tsx}', 'src/lib/**/*.{ts,tsx}', 'src/i18n/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [SERVER_LAYER] }],
+    },
+  },
+  {
+    // The domain layer is imported by both sides, so it stays pure: no server modules, no
+    // database driver, no React.
+    files: ['src/domain/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            SERVER_LAYER,
+            {
+              group: ['pg', 'drizzle-orm', 'drizzle-orm/*', 'react', 'react-dom', 'next/*'],
+              message: 'src/domain stays pure: no database driver, no React, no framework.',
+            },
+          ],
+        },
+      ],
+    },
   },
 ];
 
