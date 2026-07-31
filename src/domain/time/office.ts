@@ -1,0 +1,138 @@
+import { DateTime } from 'luxon';
+
+import { OFFICE_TZ, SLOT_MIN, WORK_END_MIN, WORK_START_MIN } from './constants';
+import type { OfficeDate, OfficeLocal, OfficeLocalInput } from './types';
+
+/** The single place the current instant is read; the rest of the code has no clock. */
+export function nowUtc(): Date {
+  return new Date();
+}
+
+function inOffice(instant: Date): DateTime {
+  return DateTime.fromJSDate(instant, { zone: OFFICE_TZ });
+}
+
+function isoDateOf(dt: DateTime): OfficeDate {
+  const iso = dt.toISODate();
+  if (iso === null) {
+    throw new RangeError('not a valid instant');
+  }
+  return iso;
+}
+
+/** Office midnight of a 'YYYY-MM-DD' date; anything else — including a datetime — throws. */
+function officeMidnight(date: OfficeDate): DateTime {
+  const dt = DateTime.fromISO(date, { zone: OFFICE_TZ });
+  if (!dt.isValid || dt.toISODate() !== date) {
+    throw new RangeError(`not an office date: "${date}"`);
+  }
+  return dt.startOf('day');
+}
+
+// Wall-clock minutes after office midnight, mapped onto a UTC instant. The hour is set, not
+// added: adding a duration to midnight walks through a DST jump in real time and lands on
+// the wrong wall clock, while set() asks for the wall time itself.
+export function officeMinuteOf(date: OfficeDate, minutes: number): Date {
+  return officeMidnight(date)
+    .set({ hour: Math.floor(minutes / 60), minute: minutes % 60 })
+    .toJSDate();
+}
+
+export function toOfficeLocal(instant: Date): OfficeLocal {
+  const dt = inOffice(instant);
+  return {
+    y: dt.year,
+    m: dt.month,
+    d: dt.day,
+    hour: dt.hour,
+    minute: dt.minute,
+    weekday: dt.weekday,
+  };
+}
+
+export function fromOfficeLocal(local: OfficeLocalInput): Date {
+  const dt = DateTime.fromObject(
+    { year: local.y, month: local.m, day: local.d, hour: local.hour, minute: local.minute },
+    { zone: OFFICE_TZ },
+  );
+  if (!dt.isValid) {
+    throw new RangeError(`not an office wall time: ${JSON.stringify(local)}`);
+  }
+  return dt.toJSDate();
+}
+
+export function officeDateOf(instant: Date): OfficeDate {
+  return isoDateOf(inOffice(instant));
+}
+
+export function officeWorkingWindow(date: OfficeDate): { start: Date; end: Date } {
+  return { start: officeMinuteOf(date, WORK_START_MIN), end: officeMinuteOf(date, WORK_END_MIN) };
+}
+
+/** The seven office dates, Monday through Sunday, of the week containing the anchor. */
+export function officeWeek(anchor: Date | OfficeDate): OfficeDate[] {
+  const day = officeMidnight(anchor instanceof Date ? officeDateOf(anchor) : anchor);
+  const monday = day.minus({ days: day.weekday - 1 });
+  return Array.from({ length: 7 }, (_, i) => isoDateOf(monday.plus({ days: i })));
+}
+
+// The UTC projection of a set of office days is the min/max over their working windows, not
+// the first and last window verbatim: in a DST week different days carry different offsets.
+export function weekRange(days: readonly OfficeDate[]): { from: Date; to: Date } {
+  const first = days[0];
+  if (first === undefined) {
+    throw new RangeError('weekRange needs at least one day');
+  }
+  let { start: from, end: to } = officeWorkingWindow(first);
+  for (const day of days.slice(1)) {
+    const { start, end } = officeWorkingWindow(day);
+    if (start < from) from = start;
+    if (to < end) to = end;
+  }
+  return { from, to };
+}
+
+/** ISO week key for URLs, e.g. '2026-W31'; week years differ from calendar years at edges. */
+export function isoWeekKey(date: OfficeDate): string {
+  return officeMidnight(date).toFormat("kkkk-'W'WW");
+}
+
+export function isAlignedToSlot(instant: Date): boolean {
+  const dt = inOffice(instant);
+  return dt.second === 0 && dt.millisecond === 0 && (dt.hour * 60 + dt.minute) % SLOT_MIN === 0;
+}
+
+/** Both endpoints inside 09:00–19:00 of the same office day; crossing office midnight fails. */
+export function isWithinWorkingHours(start: Date, end: Date): boolean {
+  const s = inOffice(start);
+  const e = inOffice(end);
+  const startMinute = s.hour * 60 + s.minute;
+  const endMinute = e.hour * 60 + e.minute;
+  return (
+    s.isValid &&
+    s.toISODate() === e.toISODate() &&
+    WORK_START_MIN <= startMinute &&
+    endMinute <= WORK_END_MIN
+  );
+}
+
+export function durationMinutes(start: Date, end: Date): number {
+  return (end.getTime() - start.getTime()) / 60_000;
+}
+
+export function isFuture(instant: Date): boolean {
+  return instant.getTime() > nowUtc().getTime();
+}
+
+// Strict ISO-8601 instant parser for API input. The offset is required: fromISO quietly
+// interprets a zone-less string in the server's zone, which would let a client submit a wall
+// time whose meaning depends on where the server runs. Returns null; callers own the error.
+const EXPLICIT_OFFSET = /(?:[Zz]|[+-]\d{2}:?\d{2})$/;
+
+export function parseIsoInstant(value: string): Date | null {
+  if (!EXPLICIT_OFFSET.test(value)) {
+    return null;
+  }
+  const dt = DateTime.fromISO(value, { setZone: true });
+  return dt.isValid ? dt.toJSDate() : null;
+}
