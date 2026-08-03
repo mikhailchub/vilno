@@ -3,19 +3,22 @@ import 'server-only';
 import type { z } from 'zod';
 
 import { ApiError, errorResponse, fieldErrorsOf } from './errors';
+import { assertSameOrigin } from './origin-check';
 
 /**
  * The thin HTTP adapter of §2, in one place. A Route Handler wrapped in `route` is left with
  * parse, requireUser, service call — no business rules, and no error plumbing of its own.
  *
- * Everything it produces carries `Cache-Control: no-store`: these responses are all derived
- * from a session, so none of them may sit in a shared cache.
+ * The origin check runs here rather than in the handlers, so a mutating endpoint cannot be
+ * added without it. Everything this produces carries `Cache-Control: no-store`: these
+ * responses are all derived from a session, so none of them may sit in a shared cache.
  */
 export function route<Args extends unknown[]>(
   handler: (request: Request, ...args: Args) => Promise<Response>,
 ): (request: Request, ...args: Args) => Promise<Response> {
   return async (request, ...args) => {
     try {
+      assertSameOrigin(request);
       const response = await handler(request, ...args);
       response.headers.set('Cache-Control', 'no-store');
       return response;
