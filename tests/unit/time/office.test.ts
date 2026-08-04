@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  addOfficeDays,
   durationMinutes,
   fromOfficeLocal,
   isAlignedToSlot,
@@ -152,6 +153,15 @@ describe('officeDateOf', () => {
   it('uses the office calendar, not UTC, to pick the date', () => {
     // 22:30 UTC is already 01:30 of the next office day in summer.
     expect(officeDateOf(new Date(Date.UTC(2026, 6, 20, 22, 30)))).toBe('2026-07-21');
+  });
+
+  it('moves by office calendar dates across month and DST boundaries', () => {
+    expect(addOfficeDays('2026-03-28', 2)).toBe('2026-03-30');
+    expect(addOfficeDays('2026-04-01', -2)).toBe('2026-03-30');
+  });
+
+  it('refuses fractional office calendar days', () => {
+    expect(() => addOfficeDays('2026-07-20', 0.5)).toThrow(RangeError);
   });
 });
 

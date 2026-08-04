@@ -11,6 +11,7 @@ export type {
   WeekGridColumn,
 } from './types';
 export {
+  addOfficeDays,
   durationMinutes,
   fromOfficeLocal,
   isAlignedToSlot,
@@ -19,6 +20,7 @@ export {
   isWithinWorkingHours,
   nowUtc,
   officeDateOf,
+  officeMinuteOf,
   officeWeek,
   officeWorkingWindow,
   parseIsoInstant,

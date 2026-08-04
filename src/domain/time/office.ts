@@ -65,6 +65,14 @@ export function officeDateOf(instant: Date): OfficeDate {
   return isoDateOf(inOffice(instant));
 }
 
+/** Moves on the office calendar, preserving a date rather than adding 24-hour instants. */
+export function addOfficeDays(date: OfficeDate, days: number): OfficeDate {
+  if (!Number.isInteger(days)) {
+    throw new RangeError('office calendar days must be an integer');
+  }
+  return isoDateOf(officeMidnight(date).plus({ days }));
+}
+
 export function officeWorkingWindow(date: OfficeDate): { start: Date; end: Date } {
   return { start: officeMinuteOf(date, WORK_START_MIN), end: officeMinuteOf(date, WORK_END_MIN) };
 }
