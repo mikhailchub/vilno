@@ -51,7 +51,7 @@ export default async function RoomPage({ params, searchParams }: RoomPageProps) 
   }
 
   return (
-    <main className="schedule-page">
+    <main className="schedule-page" key={timeZone ?? 'timezone-bootstrap'}>
       <TimezoneSync resolved={timeZone} />
       <section className="schedule-shell">
         <RoomRail
@@ -59,6 +59,8 @@ export default async function RoomPage({ params, searchParams }: RoomPageProps) 
           totalRooms={allRooms.length}
           activeRoomId={activeRoom.id}
           minCapacity={minCapacity}
+          weekQuery={typeof query.week === 'string' ? query.week : undefined}
+          tzQuery={typeof query.tz === 'string' ? query.tz : undefined}
         />
         <div className="schedule-main">
           <header className="schedule-heading">

@@ -1,5 +1,3 @@
-import Link from 'next/link';
-
 import {
   addOfficeDays,
   formatInZone,
@@ -50,30 +48,30 @@ export function WeekNavigation({ roomId, days, tzQuery, minCapacity }: WeekNavig
   return (
     <div className="week-controls">
       <nav className="week-navigation" aria-label={scheduleCopy.calendarNavigation}>
-        <Link
+        <a
           className="icon-button"
           href={roomWeekHref(roomId, isoWeekKey(addOfficeDays(first, -7)), baseQuery)}
           aria-label={scheduleCopy.previousWeek}
         >
           ‹
-        </Link>
+        </a>
         <span className="week-navigation__label tabular">
           {scheduleCopy.weekLabel(week.slice(5), rangeStart, rangeEnd)}
         </span>
-        <Link
+        <a
           className="icon-button"
           href={roomWeekHref(roomId, isoWeekKey(addOfficeDays(first, 7)), baseQuery)}
           aria-label={scheduleCopy.nextWeek}
         >
           ›
-        </Link>
-        <Link
+        </a>
+        <a
           className="week-navigation__today"
           href={roomWeekHref(roomId, null, baseQuery)}
           aria-current={week === todayWeek ? 'date' : undefined}
         >
           {scheduleCopy.thisWeek}
-        </Link>
+        </a>
       </nav>
     </div>
   );

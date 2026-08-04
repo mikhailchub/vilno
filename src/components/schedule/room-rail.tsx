@@ -1,7 +1,6 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
 import type { Room } from '@/contracts/rooms';
@@ -16,17 +15,30 @@ type RoomRailProps = {
   totalRooms: number;
   activeRoomId: string;
   minCapacity?: number;
+  weekQuery?: string;
+  tzQuery?: string;
 };
 
-function roomHref(roomId: string, searchParams: URLSearchParams): string {
-  const query = searchParams.toString();
-  return `/rooms/${roomId}${query.length > 0 ? `?${query}` : ''}`;
+function roomSearchParams(query: {
+  minCapacity?: number;
+  weekQuery?: string;
+  tzQuery?: string;
+}): URLSearchParams {
+  const search = new URLSearchParams();
+  if (query.weekQuery !== undefined) search.set('week', query.weekQuery);
+  if (query.tzQuery !== undefined) search.set('tz', query.tzQuery);
+  if (query.minCapacity !== undefined) search.set('minCapacity', String(query.minCapacity));
+  return search;
 }
 
-export function RoomRail({ rooms, totalRooms, activeRoomId, minCapacity }: RoomRailProps) {
-  const pathname = usePathname();
-  const router = useRouter();
-  const searchParams = useSearchParams();
+function roomHref(roomId: string, query: RoomRailProps): string {
+  const searchParams = roomSearchParams(query);
+  const encoded = searchParams.toString();
+  return `/rooms/${roomId}${encoded.length > 0 ? `?${encoded}` : ''}`;
+}
+
+export function RoomRail(props: RoomRailProps) {
+  const { rooms, totalRooms, activeRoomId, minCapacity, weekQuery, tzQuery } = props;
   const [collapsedPreference, setCollapsedPreference] = useState(false);
   const filterActive = minCapacity !== undefined;
   const collapsed = filterActive ? false : collapsedPreference;
@@ -45,11 +57,11 @@ export function RoomRail({ rooms, totalRooms, activeRoomId, minCapacity }: RoomR
   }
 
   function setCapacity(value: string) {
-    const next = new URLSearchParams(searchParams.toString());
+    const next = roomSearchParams({ weekQuery, tzQuery, minCapacity });
     if (value === '') next.delete('minCapacity');
     else next.set('minCapacity', value);
     const query = next.toString();
-    router.push(`${pathname}${query.length > 0 ? `?${query}` : ''}`);
+    window.location.assign(`/rooms/${activeRoomId}${query.length > 0 ? `?${query}` : ''}`);
   }
 
   return (
@@ -95,7 +107,8 @@ export function RoomRail({ rooms, totalRooms, activeRoomId, minCapacity }: RoomR
           return (
             <Link
               className={`room-link${room.id === activeRoomId ? ' room-link--active' : ''}`}
-              href={roomHref(room.id, new URLSearchParams(searchParams.toString()))}
+              href={roomHref(room.id, props)}
+              prefetch={false}
               key={room.id}
               title={`${room.nameEn} · ${meta}`}
               aria-label={`${room.nameEn}, ${meta}`}

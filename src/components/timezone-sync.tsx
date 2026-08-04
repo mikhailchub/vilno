@@ -46,7 +46,7 @@ export function TimezoneSync({ resolved }: TimezoneSyncProps) {
     const detected = Intl.DateTimeFormat().resolvedOptions().timeZone;
     const browserTimeZone = isValidTimeZone(detected) ? detected : OFFICE_TZ;
     writeCookie(browserTimeZone);
-    router.refresh();
+    window.setTimeout(() => router.refresh(), 0);
   }, [resolved, router]);
 
   return null;

@@ -1,6 +1,5 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 
 import { errorEnvelopeSchema } from '@/contracts/error-codes';
@@ -28,7 +27,6 @@ const COPY = {
 } as const;
 
 export function AuthForm({ mode, nextPath = '/dashboard' }: AuthFormProps) {
-  const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [pending, setPending] = useState(false);
@@ -65,8 +63,7 @@ export function AuthForm({ mode, nextPath = '/dashboard' }: AuthFormProps) {
         return;
       }
 
-      router.replace(nextPath);
-      router.refresh();
+      window.location.assign(nextPath);
     } catch {
       setError('Vilno could not be reached. Please try again.');
     } finally {

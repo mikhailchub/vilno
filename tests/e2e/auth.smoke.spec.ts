@@ -9,12 +9,12 @@ test('registration creates a session that survives reload', async ({ page }) => 
   await page.getByLabel('Password').fill('correct-horse-battery-staple');
   await page.getByRole('button', { name: 'Create account' }).click();
 
-  await expect(page).toHaveURL(/\/dashboard$/);
-  await expect(page.getByRole('heading', { name: 'Welcome, E2E Reviewer' })).toBeVisible();
+  await expect(page).toHaveURL(/\/rooms\/[0-9a-f-]+$/);
+  await expect(page.getByRole('heading', { name: 'Ithaca' })).toBeVisible();
 
   await page.reload();
 
-  await expect(page).toHaveURL(/\/dashboard$/);
-  await expect(page.getByText('Session active')).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Welcome, E2E Reviewer' })).toBeVisible();
+  await expect(page).toHaveURL(/\/rooms\/[0-9a-f-]+$/);
+  await expect(page.getByRole('heading', { name: 'Ithaca' })).toBeVisible();
+  await expect(page.getByTestId('schedule-grid')).toBeVisible();
 });
