@@ -1,0 +1,88 @@
+import { notFound } from 'next/navigation';
+
+import { TimezoneSync } from '@/components/timezone-sync';
+import { scheduleCopy } from '@/components/schedule/copy';
+import { RoomRail } from '@/components/schedule/room-rail';
+import { GridSkeleton, ScheduleErrorState, WeekGrid } from '@/components/schedule/week-grid';
+import { minimumCapacitySchema } from '@/contracts/rooms';
+import { nowUtc, officeWeek, weekRange } from '@/domain/time';
+import { requirePageUser } from '@/server/http/require-user';
+import { listRooms } from '@/server/services/rooms';
+import { listRoomSchedule } from '@/server/services/schedule';
+import { resolveUserTimeZone } from '@/server/timezone';
+
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
+type RoomPageProps = {
+  params: Promise<{ roomId: string }>;
+  searchParams: Promise<{
+    minCapacity?: string | string[];
+    tz?: string | string[];
+  }>;
+};
+
+export default async function RoomPage({ params, searchParams }: RoomPageProps) {
+  const actor = await requirePageUser();
+  const { roomId } = await params;
+  const query = await searchParams;
+  const timeZone = await resolveUserTimeZone(query.tz);
+  const allRooms = await listRooms(actor);
+  const activeRoom = allRooms.find((room) => room.id === roomId);
+  if (activeRoom === undefined) notFound();
+
+  const capacity = minimumCapacitySchema.safeParse(query.minCapacity);
+  const minCapacity = capacity.success ? capacity.data : undefined;
+  const visibleRooms =
+    minCapacity === undefined ? allRooms : await listRooms(actor, { minCapacity });
+  const days = officeWeek(nowUtc());
+
+  let schedule: Awaited<ReturnType<typeof listRoomSchedule>> | null = null;
+  let scheduleFailed = false;
+  if (timeZone !== null) {
+    try {
+      schedule = await listRoomSchedule(actor, activeRoom.id, weekRange(days));
+    } catch {
+      scheduleFailed = true;
+    }
+  }
+
+  return (
+    <main className="schedule-page">
+      <TimezoneSync resolved={timeZone} />
+      <section className="schedule-shell">
+        <RoomRail
+          rooms={visibleRooms}
+          totalRooms={allRooms.length}
+          activeRoomId={activeRoom.id}
+          minCapacity={minCapacity}
+        />
+        <div className="schedule-main">
+          <header className="schedule-heading">
+            <div>
+              <div className="schedule-heading__title">
+                <h1>{activeRoom.nameEn}</h1>
+                <span className="tabular">
+                  {scheduleCopy.roomMeta(activeRoom.floor, activeRoom.capacity)}
+                </span>
+              </div>
+            </div>
+          </header>
+
+          {timeZone === null ? (
+            <GridSkeleton />
+          ) : scheduleFailed || schedule === null ? (
+            <ScheduleErrorState />
+          ) : (
+            <WeekGrid
+              room={activeRoom}
+              days={days}
+              userTimeZone={timeZone}
+              bookings={schedule.bookings}
+            />
+          )}
+        </div>
+      </section>
+    </main>
+  );
+}

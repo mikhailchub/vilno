@@ -1,6 +1,8 @@
-import { TimezoneSync } from '@/components/timezone-sync';
+import { redirect } from 'next/navigation';
+
+import { scheduleCopy } from '@/components/schedule/copy';
 import { requirePageUser } from '@/server/http/require-user';
-import { resolveUserTimeZone } from '@/server/timezone';
+import { listRooms } from '@/server/services/rooms';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -10,29 +12,19 @@ type DashboardPageProps = {
 };
 
 export default async function DashboardPage({ searchParams }: DashboardPageProps) {
-  const user = await requirePageUser();
-  const timeZone = await resolveUserTimeZone((await searchParams).tz);
+  const actor = await requirePageUser();
+  const rooms = await listRooms(actor);
+  const firstRoom = rooms[0];
+  if (firstRoom !== undefined) {
+    const timeZone = (await searchParams).tz;
+    const query = typeof timeZone === 'string' ? `?tz=${encodeURIComponent(timeZone)}` : '';
+    redirect(`/rooms/${firstRoom.id}${query}`);
+  }
+
   return (
     <main className="dashboard-shell">
-      <TimezoneSync resolved={timeZone} />
-      <p className="eyebrow">Session active</p>
-      <h1>Welcome, {user.name}</h1>
-      {timeZone === null ? (
-        <div
-          className="timezone-skeleton"
-          data-timezone-state="bootstrap"
-          role="status"
-          aria-label="Preparing your local schedule"
-        >
-          <span />
-          <span />
-          <span />
-        </div>
-      ) : (
-        <p data-timezone-state="resolved">
-          Your schedule will use <strong>{timeZone}</strong>.
-        </p>
-      )}
+      <p className="eyebrow">{scheduleCopy.roomsUnavailable}</p>
+      <h1>{scheduleCopy.noConfiguredRooms}</h1>
     </main>
   );
 }
