@@ -4,6 +4,8 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { Pool } from 'pg';
 
+import { seed } from './seed';
+
 async function main(): Promise<void> {
   const url = process.env.DATABASE_URL;
   if (!url) {
@@ -12,10 +14,11 @@ async function main(): Promise<void> {
   const pool = new Pool({ connectionString: url });
   try {
     await migrate(drizzle(pool), { migrationsFolder: 'drizzle' });
+    await seed(pool);
   } finally {
     await pool.end();
   }
-  console.log('migrations applied');
+  console.log('migrations and seed applied');
 }
 
 main().catch((error: unknown) => {
