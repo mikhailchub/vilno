@@ -27,7 +27,6 @@ export const scheduleCopy = {
   noBookings: 'No bookings this week',
   roomIsFree: (room: string) => `${room} is free from 09:00 to 19:00 every day.`,
   chooseSlot: 'Pick a slot to start.',
-  newBooking: 'New booking',
   scheduleError: 'Schedule could not be loaded',
   scheduleErrorDetail:
     'The server did not answer. Your session is still active — nothing was lost.',

@@ -1,5 +1,11 @@
+import { bookingCopy } from '@/components/booking/copy';
+import { BookingComposer } from '@/components/booking/create-booking';
+import { NewBookingButton } from '@/components/booking/new-booking-button';
+import { SlotButton } from '@/components/booking/slot-button';
+import type { DayOption } from '@/components/booking/types';
 import type { Room } from '@/contracts/rooms';
 import type { ScheduleBooking } from '@/contracts/schedule';
+import { overlaps } from '@/domain/overlap';
 import {
   buildWeekGrid,
   durationMinutes,
@@ -71,12 +77,16 @@ function BookingCard({
 
 function DayColumn({
   column,
+  day,
+  dayIndex,
   bookings,
   userTimeZone,
   weekend,
   today,
 }: {
   column: WeekGridColumn;
+  day: DayOption;
+  dayIndex: number;
   bookings: readonly ScheduleBooking[];
   userTimeZone: string;
   weekend: boolean;
@@ -86,18 +96,39 @@ function DayColumn({
     <div
       className={`schedule-day${weekend ? ' schedule-day--weekend' : ''}${today ? ' schedule-day--today' : ''}${column.cells[0]?.userDateShift !== 0 ? ' schedule-day--shifted' : ''}`}
     >
-      {column.cells.map((cell) => (
-        <div className="schedule-slot" style={{ gridRow: cell.slotIndex + 1 }} key={cell.slotIndex}>
-          {cell.userDateShift === 0 ? null : (
+      {column.cells.map((cell) => {
+        const slot = day.slots[cell.slotIndex];
+        const shift =
+          cell.userDateShift === 0 ? null : (
             <span
               className="date-shift"
               aria-label={scheduleCopy.shiftedDayLabel(cell.userDateShift)}
             >
               {cell.userDateShift > 0 ? '+1' : '−1'}
             </span>
-          )}
-        </div>
-      ))}
+          );
+
+        // A cell is a control only when booking it could succeed: taken and past cells stay
+        // inert markup, so the keyboard never stops on something the server would refuse.
+        return slot !== undefined && slot.free && slot.future ? (
+          <SlotButton
+            day={dayIndex}
+            slot={cell.slotIndex}
+            label={bookingCopy.bookSlot(day.label, slot.startLabel, slot.endLabel)}
+            key={cell.slotIndex}
+          >
+            {shift}
+          </SlotButton>
+        ) : (
+          <div
+            className="schedule-slot"
+            style={{ gridRow: cell.slotIndex + 1 }}
+            key={cell.slotIndex}
+          >
+            {shift}
+          </div>
+        );
+      })}
       {bookings.map((booking) => {
         const placement = bookingPlacement(booking, column);
         return placement === null ? null : (
@@ -163,74 +194,114 @@ export function ScheduleErrorState() {
   );
 }
 
+/**
+ * The week as the creation form needs it: every cell with its instants already resolved,
+ * whether a booking covers it, and whether it is still ahead of the server clock. Doing it
+ * here keeps the browser out of time arithmetic entirely (§6.1).
+ */
+function dayOptions(
+  grid: ReturnType<typeof buildWeekGrid>,
+  bookings: readonly ScheduleBooking[],
+  userTimeZone: string,
+  now: Date,
+): DayOption[] {
+  return grid.columns.map((column) => {
+    const first = column.cells[0];
+    return {
+      officeDate: column.officeDate,
+      label:
+        first === undefined
+          ? column.officeDate
+          : `${formatInZone(first.start, OFFICE_TZ, 'en', 'weekday')} ${formatInZone(first.start, OFFICE_TZ, 'en', 'numericDate')}`,
+      slots: column.cells.map((cell) => ({
+        startAt: cell.start.toISOString(),
+        endAt: cell.end.toISOString(),
+        startLabel: formatInZone(cell.start, userTimeZone, 'en', 'time'),
+        endLabel: formatInZone(cell.end, userTimeZone, 'en', 'time'),
+        free: !bookings.some((booking) =>
+          overlaps(cell, { start: booking.startAt, end: booking.endAt }),
+        ),
+        future: cell.start.getTime() > now.getTime(),
+      })),
+    };
+  });
+}
+
 export function WeekGrid({ room, days, userTimeZone, bookings }: WeekGridProps) {
   const grid = buildWeekGrid({ days, userTz: userTimeZone });
-  const today = officeDateOf(nowUtc());
+  const now = nowUtc();
+  const today = officeDateOf(now);
   const referenceColumn =
     grid.columns.find((column) => column.officeDate === today) ?? grid.columns[0];
   if (referenceColumn === undefined) throw new RangeError('weekly grid needs at least one day');
+  const options = dayOptions(grid, bookings, userTimeZone, now);
 
   return (
-    <div className="schedule-grid" id="schedule-grid" data-testid="schedule-grid">
-      <div className="schedule-grid__header">
-        <div className="time-head" aria-hidden="true" />
-        {grid.columns.map((column, index) => {
-          const first = column.cells[0];
-          if (first === undefined) return null;
-          const isToday = column.officeDate === today;
-          return (
-            <div
-              className={`day-head${index >= 5 ? ' day-head--weekend' : ''}${isToday ? ' day-head--today' : ''}`}
-              key={column.officeDate}
-            >
-              <strong>{formatInZone(first.start, OFFICE_TZ, 'en', 'weekday')}</strong>
-              <span className="tabular">
-                {formatInZone(first.start, OFFICE_TZ, 'en', 'numericDate')}
-              </span>
-            </div>
-          );
-        })}
-      </div>
-
-      <div className="schedule-grid__body">
-        <div className="time-gutter">
-          {referenceColumn.cells
-            .filter((cell) => cell.slotIndex % 2 === 0)
-            .map((cell) => (
-              <time
-                className="time-label"
-                dateTime={cell.start.toISOString()}
-                style={{ gridRow: `${cell.slotIndex + 1} / span 2` }}
-                key={cell.slotIndex}
+    <BookingComposer roomId={room.id} roomName={room.nameEn} days={options}>
+      <div className="schedule-grid" id="schedule-grid" data-testid="schedule-grid">
+        <div className="schedule-grid__header">
+          <div className="time-head" aria-hidden="true" />
+          {grid.columns.map((column, index) => {
+            const first = column.cells[0];
+            if (first === undefined) return null;
+            const isToday = column.officeDate === today;
+            return (
+              <div
+                className={`day-head${index >= 5 ? ' day-head--weekend' : ''}${isToday ? ' day-head--today' : ''}`}
+                key={column.officeDate}
               >
-                {formatInZone(cell.start, userTimeZone, 'en', 'time')}
-              </time>
-            ))}
+                <strong>{formatInZone(first.start, OFFICE_TZ, 'en', 'weekday')}</strong>
+                <span className="tabular">
+                  {formatInZone(first.start, OFFICE_TZ, 'en', 'numericDate')}
+                </span>
+              </div>
+            );
+          })}
         </div>
-        {grid.columns.map((column, index) => (
-          <DayColumn
-            column={column}
-            bookings={bookings}
-            userTimeZone={userTimeZone}
-            weekend={index >= 5}
-            today={column.officeDate === today}
-            key={column.officeDate}
-          />
-        ))}
 
-        {bookings.length === 0 ? (
-          <div className="schedule-state schedule-state--empty">
-            <div>
-              <h2>{scheduleCopy.noBookings}</h2>
-              <p>{scheduleCopy.roomIsFree(room.nameEn)}</p>
-              <p>{scheduleCopy.chooseSlot}</p>
-              <a className="empty-state-link" href="#schedule-grid">
-                {scheduleCopy.newBooking}
-              </a>
-            </div>
+        <div className="schedule-grid__body">
+          <div className="time-gutter">
+            {referenceColumn.cells
+              .filter((cell) => cell.slotIndex % 2 === 0)
+              .map((cell) => (
+                <time
+                  className="time-label"
+                  dateTime={cell.start.toISOString()}
+                  style={{ gridRow: `${cell.slotIndex + 1} / span 2` }}
+                  key={cell.slotIndex}
+                >
+                  {formatInZone(cell.start, userTimeZone, 'en', 'time')}
+                </time>
+              ))}
           </div>
-        ) : null}
+          {grid.columns.map((column, index) => {
+            const day = options[index];
+            return day === undefined ? null : (
+              <DayColumn
+                column={column}
+                day={day}
+                dayIndex={index}
+                bookings={bookings}
+                userTimeZone={userTimeZone}
+                weekend={index >= 5}
+                today={column.officeDate === today}
+                key={column.officeDate}
+              />
+            );
+          })}
+
+          {bookings.length === 0 ? (
+            <div className="schedule-state schedule-state--empty">
+              <div>
+                <h2>{scheduleCopy.noBookings}</h2>
+                <p>{scheduleCopy.roomIsFree(room.nameEn)}</p>
+                <p>{scheduleCopy.chooseSlot}</p>
+                <NewBookingButton className="empty-state-link" />
+              </div>
+            </div>
+          ) : null}
+        </div>
       </div>
-    </div>
+    </BookingComposer>
   );
 }

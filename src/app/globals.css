@@ -763,11 +763,42 @@ html[data-room-rail='collapsed'] .room-rail:not(.room-rail--filter-active) .capa
   z-index: 0;
   grid-column: 1;
   min-height: var(--slot-h);
+  border: 0;
   border-bottom: 1px solid var(--color-hairline-soft);
 }
 
 .schedule-slot:nth-child(even) {
   border-bottom-color: var(--color-hairline);
+}
+
+/* A free cell is the same cell, made pressable: geometry stays in the rule above. */
+.schedule-slot--open {
+  padding: 0;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+
+.schedule-slot--open::after {
+  position: absolute;
+  z-index: 0;
+  display: grid;
+  content: '+';
+  color: var(--color-accent);
+  font-size: var(--text-14);
+  inset: 0;
+  opacity: 0;
+  place-items: center;
+}
+
+.schedule-slot--open:hover,
+.schedule-slot--open:focus-visible {
+  background: var(--color-accent-wash);
+}
+
+.schedule-slot--open:hover::after,
+.schedule-slot--open:focus-visible::after {
+  opacity: 1;
 }
 
 .date-shift {
@@ -862,23 +893,36 @@ html[data-room-rail='collapsed'] .room-rail:not(.room-rail--filter-active) .capa
   inset: 0 0 0 var(--time-col);
   min-height: auto;
   background: color-mix(in srgb, var(--color-surface) 88%, transparent);
+  /* The overlay explains an empty week; it never stands between a cursor and a free slot. */
+  pointer-events: none;
+}
+
+.schedule-state--empty > div {
+  pointer-events: auto;
 }
 
 .empty-state-link {
   display: inline-block;
   margin-top: var(--s4);
   padding: var(--s3) 18px;
+  border: 0;
   border-radius: var(--radius-1);
   color: var(--color-surface);
   background: var(--color-accent);
   font-size: var(--text-14);
   font-weight: 600;
+  cursor: pointer;
   text-decoration: none;
 }
 
-.empty-state-link:hover {
+.empty-state-link:hover:not(:disabled) {
   color: var(--color-surface);
   background: var(--color-accent-strong);
+}
+
+.empty-state-link:disabled {
+  background: var(--color-muted);
+  cursor: not-allowed;
 }
 
 .schedule-state--error {
@@ -901,6 +945,182 @@ html[data-room-rail='collapsed'] .room-rail:not(.room-rail--filter-active) .capa
 
 .schedule-state--error p {
   margin-bottom: var(--s4);
+}
+
+.dialog-backdrop {
+  position: fixed;
+  z-index: 20;
+  display: grid;
+  padding: var(--s4);
+  background: rgb(28 33 29 / 32%);
+  inset: 0;
+  place-items: center;
+}
+
+.dialog {
+  width: min(100%, 460px);
+  padding: var(--s5);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-3);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-float);
+}
+
+.dialog h2 {
+  margin: 0;
+  font-size: var(--text-20);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.dialog__room {
+  margin: var(--s1) 0 var(--s4);
+  color: var(--color-muted);
+  font-size: var(--text-12);
+}
+
+.dialog__room strong {
+  color: var(--color-ink);
+  font-weight: 600;
+}
+
+.dialog-form {
+  display: grid;
+  gap: var(--s3);
+}
+
+.dialog-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: start;
+  gap: var(--s3);
+}
+
+.dialog-field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  color: var(--color-muted);
+  font-size: var(--text-12);
+  font-weight: 600;
+}
+
+.dialog-field select,
+.dialog-field input {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 10px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-1);
+  color: var(--color-ink);
+  background: var(--color-surface);
+  font: inherit;
+  font-size: var(--text-14);
+  font-weight: 400;
+}
+
+.dialog-field select {
+  font-family: var(--font-mono);
+}
+
+.dialog-field :is(select, input):focus {
+  border-color: var(--color-accent);
+}
+
+.dialog-field :is(select, input):disabled {
+  color: var(--color-muted);
+  background: var(--color-hairline-soft);
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--s2);
+  margin-top: var(--s2);
+}
+
+.primary-button,
+.ghost-button {
+  min-height: 42px;
+  padding: 0 18px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-1);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.primary-button {
+  color: var(--color-surface);
+  background: var(--color-accent);
+}
+
+.primary-button:hover:not(:disabled) {
+  background: var(--color-accent-strong);
+}
+
+.primary-button:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+
+.ghost-button {
+  border-color: var(--color-line);
+  color: var(--color-ink-2);
+  background: var(--color-surface);
+}
+
+.ghost-button:hover:not(:disabled) {
+  border-color: var(--color-accent-border);
+  color: var(--color-accent-strong);
+}
+
+.toast-viewport {
+  position: fixed;
+  z-index: 30;
+  right: var(--s4);
+  bottom: var(--s4);
+  display: grid;
+  gap: var(--s2);
+  width: min(calc(100% - 2 * var(--s4)), 360px);
+  pointer-events: none;
+}
+
+.toast {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s3);
+  padding: var(--s3) var(--s4);
+  border: 1px solid;
+  border-radius: var(--radius-2);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-float);
+  font-size: var(--text-14);
+  pointer-events: auto;
+}
+
+.toast--success {
+  border-color: var(--color-accent-border);
+  color: var(--color-accent-strong);
+  background: var(--color-accent-soft);
+}
+
+.toast--danger {
+  border-color: var(--color-danger-border);
+  color: var(--color-danger);
+  background: var(--color-danger-soft);
+}
+
+.toast__dismiss {
+  flex: none;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: transparent;
+  font-size: var(--text-16);
+  line-height: 1;
+  cursor: pointer;
 }
 
 .schedule-grid--skeleton .day-head span,

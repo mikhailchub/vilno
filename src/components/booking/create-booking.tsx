@@ -1,0 +1,386 @@
+'use client';
+
+import { useRouter } from 'next/navigation';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
+
+import { ToastViewport, useToasts } from '@/components/ui/toast';
+import { errorEnvelopeSchema, type ErrorCode } from '@/contracts/error-codes';
+import { DURATION_MAX_MINUTES, TITLE_MAX_LENGTH } from '@/contracts/limits';
+import { SLOT_MIN } from '@/domain/time';
+
+import { bookingCopy } from './copy';
+import type { DayOption } from './types';
+
+/** How many consecutive cells one booking may cover (§5, invariant 3). */
+const MAX_SLOTS = DURATION_MAX_MINUTES / SLOT_MIN;
+
+/** Which cell the form is currently offering; `end` is the last cell included. */
+interface Draft {
+  readonly day: number;
+  readonly start: number;
+  readonly end: number;
+}
+
+interface Composer {
+  /** Opens the form on one cell of the grid. */
+  openSlot(day: number, slot: number): void;
+  /** Opens it on the earliest free cell of the week, for the empty-state call to action. */
+  openFirstFree(): void;
+  hasFreeSlot: boolean;
+}
+
+const ComposerContext = createContext<Composer | null>(null);
+
+export function useComposer(): Composer | null {
+  return useContext(ComposerContext);
+}
+
+function firstFreeSlot(day: DayOption | undefined): number {
+  return day === undefined ? -1 : day.slots.findIndex((slot) => slot.free && slot.future);
+}
+
+/**
+ * The last cell a booking starting at `start` may run to: it stops at the first taken cell,
+ * at the end of the office day, or at four hours, whichever comes first. Offering only
+ * these makes NOT_ALIGNED, DURATION_INVALID and OUTSIDE_WORKING_HOURS unreachable from the
+ * interface — the server still checks all three, because the interface is not the guard.
+ */
+function lastReachableSlot(day: DayOption, start: number): number {
+  let last = start;
+  for (let index = start + 1; index < start + MAX_SLOTS && index < day.slots.length; index += 1) {
+    if (day.slots[index]?.free !== true) break;
+    last = index;
+  }
+  return last;
+}
+
+/**
+ * Holds the creation form for one room's week and hands every free cell of the grid a way to
+ * open it. The grid itself stays a Server Component: only the cells that can be clicked and
+ * the dialog they raise cross into the browser.
+ */
+export function BookingComposer({
+  roomId,
+  roomName,
+  days,
+  children,
+}: {
+  roomId: string;
+  roomName: string;
+  days: readonly DayOption[];
+  children: ReactNode;
+}) {
+  const router = useRouter();
+  const { toasts, push, dismiss } = useToasts();
+  const [draft, setDraft] = useState<Draft | null>(null);
+
+  const openSlot = useCallback((day: number, slot: number) => {
+    setDraft({ day, start: slot, end: slot });
+  }, []);
+
+  const openFirstFree = useCallback(() => {
+    const day = days.findIndex((candidate) => firstFreeSlot(candidate) >= 0);
+    if (day < 0) return;
+    const slot = firstFreeSlot(days[day]);
+    setDraft({ day, start: slot, end: slot });
+  }, [days]);
+
+  const hasFreeSlot = days.some((day) => firstFreeSlot(day) >= 0);
+
+  return (
+    <ComposerContext.Provider value={{ openSlot, openFirstFree, hasFreeSlot }}>
+      {children}
+      {draft === null ? null : (
+        <CreateBookingDialog
+          roomId={roomId}
+          roomName={roomName}
+          days={days}
+          draft={draft}
+          onDraftChange={setDraft}
+          onClose={() => setDraft(null)}
+          onCreated={(message) => {
+            setDraft(null);
+            push('success', message);
+            // The grid is a Server Component, so the new booking arrives by re-rendering it
+            // rather than by patching the DOM: one render path, as everywhere else (§2.2).
+            router.refresh();
+          }}
+        />
+      )}
+      <ToastViewport toasts={toasts} onDismiss={dismiss} dismissLabel={bookingCopy.dismiss} />
+    </ComposerContext.Provider>
+  );
+}
+
+const FOCUSABLE = 'button:not(:disabled), select, input, a[href]';
+
+function CreateBookingDialog({
+  roomId,
+  roomName,
+  days,
+  draft,
+  onDraftChange,
+  onClose,
+  onCreated,
+}: {
+  roomId: string;
+  roomName: string;
+  days: readonly DayOption[];
+  draft: Draft;
+  onDraftChange: (draft: Draft) => void;
+  onClose: () => void;
+  onCreated: (message: string) => void;
+}) {
+  const router = useRouter();
+  const headingId = useId();
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const titleRef = useRef<HTMLInputElement>(null);
+  const startRef = useRef<HTMLSelectElement>(null);
+  const endRef = useRef<HTMLSelectElement>(null);
+  const alertRef = useRef<HTMLParagraphElement>(null);
+  const [title, setTitle] = useState('');
+  const [pending, setPending] = useState(false);
+  const [failure, setFailure] = useState<{ field: string; message: string } | null>(null);
+
+  // The dialog takes the focus when it opens and gives it back to whatever raised it, so a
+  // keyboard user returns to the cell they were on rather than to the top of the grid.
+  useEffect(() => {
+    const opener = document.activeElement;
+    titleRef.current?.focus();
+    return () => {
+      if (opener instanceof HTMLElement) opener.focus();
+    };
+  }, []);
+
+  // A refused booking puts the focus on what has to change, not on the dialog as a whole.
+  useEffect(() => {
+    if (failure === null) return;
+    const target =
+      failure.field === 'title'
+        ? titleRef.current
+        : failure.field === 'startAt'
+          ? startRef.current
+          : failure.field === 'endAt'
+            ? endRef.current
+            : alertRef.current;
+    target?.focus();
+  }, [failure]);
+
+  const day = days[draft.day];
+  const startSlot = day?.slots[draft.start];
+  const endSlot = day?.slots[draft.end];
+  if (day === undefined || startSlot === undefined || endSlot === undefined) return null;
+
+  const lastReachable = lastReachableSlot(day, draft.start);
+  const endChoices = day.slots
+    .map((slot, index) => ({ slot, index }))
+    .filter(({ index }) => index >= draft.start && index <= lastReachable);
+  const startChoices = day.slots
+    .map((slot, index) => ({ slot, index }))
+    .filter(({ slot, index }) => (slot.free && slot.future) || index === draft.start);
+
+  // Arrow functions, not declarations: a hoisted function would lose the narrowing above and
+  // have to re-check three values TypeScript already knows are there.
+  const chooseDay = (index: number) => {
+    const slot = firstFreeSlot(days[index]);
+    if (slot < 0) return;
+    onDraftChange({ day: index, start: slot, end: slot });
+  };
+
+  const chooseStart = (index: number) => {
+    // Keep the length the user picked where the new start still allows it.
+    const wanted = index + (draft.end - draft.start);
+    onDraftChange({
+      day: draft.day,
+      start: index,
+      end: Math.min(wanted, lastReachableSlot(day, index)),
+    });
+  };
+
+  const fail = (code: ErrorCode, fieldErrors: Record<string, string> | undefined) => {
+    const [field = 'form'] = Object.keys(fieldErrors ?? {});
+    setFailure({ field, message: bookingCopy.errorFor(code) });
+    // Someone else took the slot while the form was open: the grid behind the dialog is
+    // already wrong, so it is refreshed even though this request failed.
+    if (code === 'SLOT_TAKEN') router.refresh();
+  };
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setFailure(null);
+    setPending(true);
+
+    try {
+      const response = await fetch('/api/bookings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ roomId, title, startAt: startSlot.startAt, endAt: endSlot.endAt }),
+      });
+
+      if (response.ok) {
+        onCreated(
+          bookingCopy.created(title.trim(), day.label, startSlot.startLabel, endSlot.endLabel),
+        );
+        return;
+      }
+
+      const parsed = errorEnvelopeSchema.safeParse(await response.json());
+      if (parsed.success) fail(parsed.data.error.code, parsed.data.error.fieldErrors);
+      else setFailure({ field: 'form', message: bookingCopy.errorFor('INTERNAL_ERROR') });
+    } catch {
+      setFailure({ field: 'form', message: bookingCopy.unreachable });
+    } finally {
+      setPending(false);
+    }
+  };
+
+  const keepFocus = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'Escape') {
+      event.stopPropagation();
+      onClose();
+      return;
+    }
+    if (event.key !== 'Tab' || dialogRef.current === null) return;
+
+    const stops = [...dialogRef.current.querySelectorAll<HTMLElement>(FOCUSABLE)];
+    const edge = event.shiftKey ? stops[0] : stops[stops.length - 1];
+    if (edge === undefined || document.activeElement !== edge) return;
+    event.preventDefault();
+    (event.shiftKey ? stops[stops.length - 1] : stops[0])?.focus();
+  };
+
+  const fieldError = (field: string) =>
+    failure !== null && failure.field === field ? failure.message : null;
+
+  return (
+    <div className="dialog-backdrop" onKeyDown={keepFocus}>
+      <div
+        className="dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={headingId}
+        ref={dialogRef}
+      >
+        <h2 id={headingId}>{bookingCopy.dialogTitle}</h2>
+        <p className="dialog__room">
+          {bookingCopy.room}: <strong>{roomName}</strong>
+        </p>
+
+        <form className="dialog-form" onSubmit={submit} noValidate>
+          <label className="dialog-field">
+            {bookingCopy.day}
+            <select
+              value={draft.day}
+              onChange={(event) => chooseDay(Number(event.target.value))}
+              disabled={pending}
+            >
+              {days.map((option, index) => {
+                const full = firstFreeSlot(option) < 0;
+                return (
+                  <option
+                    value={index}
+                    key={option.officeDate}
+                    disabled={full && index !== draft.day}
+                  >
+                    {full ? bookingCopy.dayFull(option.label) : option.label}
+                  </option>
+                );
+              })}
+            </select>
+          </label>
+
+          <div className="dialog-row">
+            <label className="dialog-field">
+              {bookingCopy.from}
+              <select
+                value={draft.start}
+                onChange={(event) => chooseStart(Number(event.target.value))}
+                disabled={pending}
+                ref={startRef}
+                aria-describedby={fieldError('startAt') === null ? undefined : `${headingId}-start`}
+              >
+                {startChoices.map(({ slot, index }) => (
+                  <option value={index} key={slot.startAt}>
+                    {slot.startLabel}
+                  </option>
+                ))}
+              </select>
+              {fieldError('startAt') === null ? null : (
+                <span className="field-error" id={`${headingId}-start`}>
+                  {fieldError('startAt')}
+                </span>
+              )}
+            </label>
+
+            <label className="dialog-field">
+              {bookingCopy.to}
+              <select
+                value={draft.end}
+                onChange={(event) => onDraftChange({ ...draft, end: Number(event.target.value) })}
+                disabled={pending}
+                ref={endRef}
+                aria-describedby={fieldError('endAt') === null ? undefined : `${headingId}-end`}
+              >
+                {endChoices.map(({ slot, index }) => (
+                  <option value={index} key={slot.endAt}>
+                    {slot.endLabel}
+                  </option>
+                ))}
+              </select>
+              {fieldError('endAt') === null ? null : (
+                <span className="field-error" id={`${headingId}-end`}>
+                  {fieldError('endAt')}
+                </span>
+              )}
+            </label>
+          </div>
+
+          <label className="dialog-field">
+            {bookingCopy.title}
+            <input
+              type="text"
+              value={title}
+              onChange={(event) => setTitle(event.target.value)}
+              placeholder={bookingCopy.titlePlaceholder}
+              maxLength={TITLE_MAX_LENGTH}
+              disabled={pending}
+              ref={titleRef}
+              aria-describedby={fieldError('title') === null ? undefined : `${headingId}-title`}
+            />
+            {fieldError('title') === null ? null : (
+              <span className="field-error" id={`${headingId}-title`}>
+                {fieldError('title')}
+              </span>
+            )}
+          </label>
+
+          {fieldError('form') === null ? null : (
+            <p className="form-error" role="alert" tabIndex={-1} ref={alertRef}>
+              {fieldError('form')}
+            </p>
+          )}
+
+          <div className="dialog-actions">
+            <button className="ghost-button" type="button" onClick={onClose} disabled={pending}>
+              {bookingCopy.cancel}
+            </button>
+            <button className="primary-button" type="submit" disabled={pending}>
+              {pending ? bookingCopy.submitting : bookingCopy.submit}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
