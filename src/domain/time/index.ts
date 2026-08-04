@@ -24,6 +24,7 @@ export {
   officeWeek,
   officeWorkingWindow,
   parseIsoInstant,
+  parseIsoWeekKey,
   toOfficeLocal,
   weekRange,
 } from './office';

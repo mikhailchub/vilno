@@ -9,6 +9,7 @@ import {
   isWithinWorkingHours,
   officeDateOf,
   parseIsoInstant,
+  parseIsoWeekKey,
   toOfficeLocal,
 } from '@/domain/time';
 
@@ -185,4 +186,21 @@ describe('parseIsoInstant', () => {
   it('rejects an empty string', () => {
     expect(parseIsoInstant('')).toBeNull();
   });
+});
+
+describe('parseIsoWeekKey', () => {
+  it('resolves a regular ISO week to its office Monday', () => {
+    expect(parseIsoWeekKey('2026-W31')).toBe('2026-07-27');
+  });
+
+  it('uses the ISO week-year at calendar-year boundaries', () => {
+    expect(parseIsoWeekKey('2026-W01')).toBe('2025-12-29');
+  });
+
+  it.each(['2026-W00', '2026-W54', '2026-W1', 'W31', 'not-a-week'])(
+    'rejects invalid URL week %s',
+    (value) => {
+      expect(parseIsoWeekKey(value)).toBeNull();
+    },
+  );
 });

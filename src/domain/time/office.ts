@@ -105,6 +105,17 @@ export function isoWeekKey(date: OfficeDate): string {
   return officeMidnight(date).toFormat("kkkk-'W'WW");
 }
 
+/** Resolves an ISO week URL key to its office-calendar Monday. Invalid keys stay inert. */
+export function parseIsoWeekKey(value: string): OfficeDate | null {
+  const match = /^(\d{4})-W(\d{2})$/.exec(value);
+  if (match === null) return null;
+  const weekYear = Number(match[1]);
+  const weekNumber = Number(match[2]);
+  const monday = DateTime.fromObject({ weekYear, weekNumber, weekday: 1 }, { zone: OFFICE_TZ });
+  if (!monday.isValid || monday.toFormat("kkkk-'W'WW") !== value) return null;
+  return isoDateOf(monday);
+}
+
 export function isAlignedToSlot(instant: Date): boolean {
   const dt = inOffice(instant);
   return dt.second === 0 && dt.millisecond === 0 && (dt.hour * 60 + dt.minute) % SLOT_MIN === 0;

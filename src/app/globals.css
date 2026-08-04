@@ -370,6 +370,64 @@ select {
   font-size: var(--text-12);
 }
 
+.timezone-banner {
+  margin: 5px 0 0;
+  color: var(--color-muted);
+  font-size: var(--text-12);
+}
+
+.timezone-banner strong {
+  color: var(--color-ink);
+  font-weight: 500;
+}
+
+.timezone-banner--pending {
+  width: fit-content;
+  min-width: 190px;
+  height: 14px;
+  overflow: hidden;
+  border-radius: 4px;
+  color: transparent;
+  background: var(--color-hairline-soft);
+}
+
+.timezone-banner__warning {
+  color: var(--color-warning);
+}
+
+.week-controls,
+.week-navigation {
+  display: flex;
+  align-items: center;
+}
+
+.week-navigation {
+  gap: var(--s2);
+}
+
+.week-navigation__label {
+  min-width: 190px;
+  color: var(--color-ink);
+  font-size: var(--text-14);
+  text-align: center;
+}
+
+.week-navigation__today {
+  padding: 8px var(--s3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-1);
+  color: var(--color-ink-2);
+  background: var(--color-surface);
+  font-size: var(--text-12);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.week-navigation__today:hover {
+  color: var(--color-accent-strong);
+  border-color: var(--color-accent-border);
+}
+
 .room-rail {
   position: relative;
   z-index: 5;

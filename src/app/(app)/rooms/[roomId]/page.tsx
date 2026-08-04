@@ -3,9 +3,10 @@ import { notFound } from 'next/navigation';
 import { TimezoneSync } from '@/components/timezone-sync';
 import { scheduleCopy } from '@/components/schedule/copy';
 import { RoomRail } from '@/components/schedule/room-rail';
+import { TimeZoneBanner, WeekNavigation } from '@/components/schedule/week-navigation';
 import { GridSkeleton, ScheduleErrorState, WeekGrid } from '@/components/schedule/week-grid';
 import { minimumCapacitySchema } from '@/contracts/rooms';
-import { nowUtc, officeWeek, weekRange } from '@/domain/time';
+import { nowUtc, officeWeek, parseIsoWeekKey, weekRange } from '@/domain/time';
 import { requirePageUser } from '@/server/http/require-user';
 import { listRooms } from '@/server/services/rooms';
 import { listRoomSchedule } from '@/server/services/schedule';
@@ -19,6 +20,7 @@ type RoomPageProps = {
   searchParams: Promise<{
     minCapacity?: string | string[];
     tz?: string | string[];
+    week?: string | string[];
   }>;
 };
 
@@ -35,7 +37,8 @@ export default async function RoomPage({ params, searchParams }: RoomPageProps) 
   const minCapacity = capacity.success ? capacity.data : undefined;
   const visibleRooms =
     minCapacity === undefined ? allRooms : await listRooms(actor, { minCapacity });
-  const days = officeWeek(nowUtc());
+  const requestedWeek = typeof query.week === 'string' ? parseIsoWeekKey(query.week) : null;
+  const days = officeWeek(requestedWeek ?? nowUtc());
 
   let schedule: Awaited<ReturnType<typeof listRoomSchedule>> | null = null;
   let scheduleFailed = false;
@@ -66,7 +69,14 @@ export default async function RoomPage({ params, searchParams }: RoomPageProps) 
                   {scheduleCopy.roomMeta(activeRoom.floor, activeRoom.capacity)}
                 </span>
               </div>
+              <TimeZoneBanner days={days} userTimeZone={timeZone} />
             </div>
+            <WeekNavigation
+              roomId={activeRoom.id}
+              days={days}
+              tzQuery={typeof query.tz === 'string' ? query.tz : undefined}
+              minCapacity={minCapacity}
+            />
           </header>
 
           {timeZone === null ? (
