@@ -21,6 +21,7 @@
     "test:api": "vitest run --config vitest.api.config.mts",
     "test:e2e": "playwright test",
     "test:e2e:schedule": "playwright test tests/e2e/schedule.smoke.spec.ts",
+    "test:e2e:create": "playwright test tests/e2e/create.smoke.spec.ts",
     "db:setup": "tsx scripts/migrate.ts",
     "check:argon2": "tsx scripts/check-argon2.ts"
   },

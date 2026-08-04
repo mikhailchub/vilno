@@ -11,7 +11,11 @@ export default defineConfig({
   fullyParallel: false,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 2 : 0,
-  workers: process.env.CI ? 1 : undefined,
+  // One worker everywhere, not only in CI: every spec talks to the same server and the same
+  // database as the same seeded user, so parallel workers do not isolate anything — they
+  // only make the suite race itself, and a local run then behaves unlike the CI run it is
+  // meant to predict.
+  workers: 1,
   reporter: process.env.CI ? 'github' : 'list',
   use: {
     baseURL,
