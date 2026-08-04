@@ -235,6 +235,7 @@ export function WeekGrid({ room, days, userTimeZone, bookings }: WeekGridProps) 
     grid.columns.find((column) => column.officeDate === today) ?? grid.columns[0];
   if (referenceColumn === undefined) throw new RangeError('weekly grid needs at least one day');
   const options = dayOptions(grid, bookings, userTimeZone, now);
+  const hasFreeSlot = options.some((day) => day.slots.some((slot) => slot.free && slot.future));
 
   return (
     <BookingComposer roomId={room.id} roomName={room.nameEn} days={options}>
@@ -296,7 +297,7 @@ export function WeekGrid({ room, days, userTimeZone, bookings }: WeekGridProps) 
                 <h2>{scheduleCopy.noBookings}</h2>
                 <p>{scheduleCopy.roomIsFree(room.nameEn)}</p>
                 <p>{scheduleCopy.chooseSlot}</p>
-                <NewBookingButton className="empty-state-link" />
+                <NewBookingButton className="empty-state-link" hasFreeSlot={hasFreeSlot} />
               </div>
             </div>
           ) : null}

@@ -1,5 +1,5 @@
 import { notFound } from 'next/navigation';
-import { Suspense } from 'react';
+import type { ReactNode } from 'react';
 
 import { TimezoneSync } from '@/components/timezone-sync';
 import { scheduleCopy } from '@/components/schedule/copy';
@@ -25,7 +25,16 @@ type RoomPageProps = {
   }>;
 };
 
-async function ScheduleGrid({
+/**
+ * The grid is awaited by the page rather than streamed into a Suspense boundary of its own.
+ * The boundary cost more than it bought: the schedule is one indexed range query, while a
+ * `router.refresh()` after a mutation suspends on that boundary whenever its payload lands
+ * after React has begun rendering — and a suspended refresh is never retried. The refreshed
+ * grid then sat uncommitted until some unrelated render flushed it, measured at six seconds
+ * after a create. The skeleton that matters, the one covering the time-zone bootstrap below,
+ * never went through Suspense anyway.
+ */
+async function scheduleGrid({
   actor,
   room,
   days,
@@ -35,7 +44,7 @@ async function ScheduleGrid({
   room: Awaited<ReturnType<typeof listRooms>>[number];
   days: ReturnType<typeof officeWeek>;
   userTimeZone: string;
-}) {
+}): Promise<ReactNode> {
   try {
     const schedule = await listRoomSchedule(actor, room.id, weekRange(days));
     return (
@@ -96,9 +105,7 @@ export default async function RoomPage({ params, searchParams }: RoomPageProps) 
           {timeZone === null ? (
             <GridSkeleton />
           ) : (
-            <Suspense fallback={<GridSkeleton label={scheduleCopy.loadingSchedule} />}>
-              <ScheduleGrid actor={actor} room={activeRoom} days={days} userTimeZone={timeZone} />
-            </Suspense>
+            await scheduleGrid({ actor, room: activeRoom, days, userTimeZone: timeZone })
           )}
         </div>
       </section>

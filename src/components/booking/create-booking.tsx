@@ -9,6 +9,7 @@ import {
   useId,
   useRef,
   useState,
+  useTransition,
   type FormEvent,
   type KeyboardEvent,
   type ReactNode,
@@ -32,12 +33,15 @@ interface Draft {
   readonly end: number;
 }
 
+// Behaviour only, never anything a component renders: the provider is not guaranteed to be
+// in place when a nested client component is rendered on the server, so markup derived from
+// this context can differ between the server pass and hydration. Values that decide markup
+// travel as props from the grid instead.
 interface Composer {
   /** Opens the form on one cell of the grid. */
   openSlot(day: number, slot: number): void;
   /** Opens it on the earliest free cell of the week, for the empty-state call to action. */
   openFirstFree(): void;
-  hasFreeSlot: boolean;
 }
 
 const ComposerContext = createContext<Composer | null>(null);
@@ -84,6 +88,13 @@ export function BookingComposer({
   const router = useRouter();
   const { toasts, push, dismiss } = useToasts();
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [, startTransition] = useTransition();
+
+  // The grid is a Server Component, so a change to it arrives by re-rendering it rather than
+  // by patching the DOM: one render path, as everywhere else (§2.2).
+  const refreshGrid = useCallback(() => {
+    startTransition(() => router.refresh());
+  }, [router]);
 
   const openSlot = useCallback((day: number, slot: number) => {
     setDraft({ day, start: slot, end: slot });
@@ -96,10 +107,8 @@ export function BookingComposer({
     setDraft({ day, start: slot, end: slot });
   }, [days]);
 
-  const hasFreeSlot = days.some((day) => firstFreeSlot(day) >= 0);
-
   return (
-    <ComposerContext.Provider value={{ openSlot, openFirstFree, hasFreeSlot }}>
+    <ComposerContext.Provider value={{ openSlot, openFirstFree }}>
       {children}
       {draft === null ? null : (
         <CreateBookingDialog
@@ -109,12 +118,11 @@ export function BookingComposer({
           draft={draft}
           onDraftChange={setDraft}
           onClose={() => setDraft(null)}
+          onGridStale={refreshGrid}
           onCreated={(message) => {
             setDraft(null);
             push('success', message);
-            // The grid is a Server Component, so the new booking arrives by re-rendering it
-            // rather than by patching the DOM: one render path, as everywhere else (§2.2).
-            router.refresh();
+            refreshGrid();
           }}
         />
       )}
@@ -133,6 +141,7 @@ function CreateBookingDialog({
   onDraftChange,
   onClose,
   onCreated,
+  onGridStale,
 }: {
   roomId: string;
   roomName: string;
@@ -141,8 +150,8 @@ function CreateBookingDialog({
   onDraftChange: (draft: Draft) => void;
   onClose: () => void;
   onCreated: (message: string) => void;
+  onGridStale: () => void;
 }) {
-  const router = useRouter();
   const headingId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
   const titleRef = useRef<HTMLInputElement>(null);
@@ -213,7 +222,7 @@ function CreateBookingDialog({
     setFailure({ field, message: bookingCopy.errorFor(code) });
     // Someone else took the slot while the form was open: the grid behind the dialog is
     // already wrong, so it is refreshed even though this request failed.
-    if (code === 'SLOT_TAKEN') router.refresh();
+    if (code === 'SLOT_TAKEN') onGridStale();
   };
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {

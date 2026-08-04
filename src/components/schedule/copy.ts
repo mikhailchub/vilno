@@ -14,7 +14,6 @@ export const scheduleCopy = {
   noConfiguredRooms: 'No meeting rooms have been configured.',
   roomMeta: (floor: number, capacity: number) => `floor ${floor} · ${capacity} seats`,
   preparingSchedule: 'Preparing your local schedule',
-  loadingSchedule: 'Loading schedule',
   detectingTimeZone: 'Detecting your timezone…',
   timesIn: 'Times in',
   officeHours: 'office 09:00–19:00',
