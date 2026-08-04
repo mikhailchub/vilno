@@ -43,17 +43,11 @@ describe('createBookingBodySchema', () => {
     expect(zulu.endAt).toEqual(kyiv.endAt);
   });
 
-  it('trims the title before validating its length', () => {
+  it('trims the title, leaving its length to the domain rule that owns TITLE_INVALID', () => {
     expect(createBookingBodySchema.parse(bookingBody({ title: '  Sync  ' })).title).toBe('Sync');
-  });
-
-  it('rejects a title that is empty after trim', () => {
-    expect(createBookingBodySchema.safeParse(bookingBody({ title: '   ' })).success).toBe(false);
-  });
-
-  it('rejects a title beyond the limit', () => {
-    const title = 'a'.repeat(TITLE_MAX_LENGTH + 1);
-    expect(createBookingBodySchema.safeParse(bookingBody({ title })).success).toBe(false);
+    expect(createBookingBodySchema.safeParse(bookingBody({ title: '   ' })).success).toBe(true);
+    const long = 'a'.repeat(TITLE_MAX_LENGTH + 1);
+    expect(createBookingBodySchema.safeParse(bookingBody({ title: long })).success).toBe(true);
   });
 
   it('rejects a room id that is not a uuid', () => {

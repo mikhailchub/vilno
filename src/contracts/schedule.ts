@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import type { BookingView } from './booking';
 import { isoInstantSchema } from './instant';
 
 // Ordering is part of the shape; the 31-day cap is not — exceeding it answers with its own
@@ -16,16 +17,12 @@ export const scheduleRangeQuerySchema = z
 
 export type ScheduleRangeQuery = z.infer<typeof scheduleRangeQuerySchema>;
 
-/** One booking as the weekly schedule reads it directly from the application service. */
-export interface ScheduleBooking {
-  readonly id: string;
-  readonly roomId: string;
-  readonly userId: string;
-  readonly title: string;
-  readonly startAt: Date;
-  readonly endAt: Date;
-  readonly authorName: string;
-}
+/**
+ * One booking as the weekly schedule reads it directly from the application service. The
+ * shape is the same one creation returns, and deliberately one declaration: a grid row and
+ * a freshly created booking that could drift apart would drift apart.
+ */
+export type ScheduleBooking = BookingView;
 
 export interface RoomSchedule {
   readonly roomId: string;

@@ -1,13 +1,13 @@
 import { z } from 'zod';
 
 import { isoInstantSchema } from './instant';
-import { TITLE_MAX_LENGTH, TITLE_MIN_LENGTH } from './limits';
 
-// Shape validation only: the §5 booking invariants (alignment, working hours, duration,
-// future start) are domain rules with their own error codes, checked after this parse.
+// Shape validation only: every §5 booking invariant — the title length included — is a
+// domain rule carrying its own error code (§8), checked after this parse. The trim happens
+// here so the length that is checked and the title that is stored are the same string.
 export const createBookingBodySchema = z.object({
   roomId: z.uuid(),
-  title: z.string().trim().min(TITLE_MIN_LENGTH).max(TITLE_MAX_LENGTH),
+  title: z.string().trim(),
   startAt: isoInstantSchema,
   endAt: isoInstantSchema,
 });
@@ -16,3 +16,14 @@ export const createBookingBodySchema = z.object({
 export type CreateBookingBody = z.infer<typeof createBookingBodySchema>;
 /** Wire form: instants are ISO strings. */
 export type CreateBookingInput = z.input<typeof createBookingBodySchema>;
+
+/** One booking as every read and every write hands it back. Instants serialise to ISO. */
+export interface BookingView {
+  readonly id: string;
+  readonly roomId: string;
+  readonly userId: string;
+  readonly title: string;
+  readonly startAt: Date;
+  readonly endAt: Date;
+  readonly authorName: string;
+}
