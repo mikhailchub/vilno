@@ -24,6 +24,8 @@
     "check:argon2": "tsx scripts/check-argon2.ts"
   },
   "dependencies": {
+    "@fontsource/ibm-plex-mono": "^5.2.7",
+    "@fontsource/ibm-plex-sans": "^5.2.7",
     "@node-rs/argon2": "2.0.2",
     "drizzle-orm": "0.45.2",
     "jose": "6.2.8",
