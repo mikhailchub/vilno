@@ -14,7 +14,8 @@ import {
   TITLE_MAX_LENGTH,
   TITLE_MIN_LENGTH,
 } from '@/contracts/limits';
-import { roomsQuerySchema, scheduleRangeQuerySchema } from '@/contracts/schedule';
+import { roomsQuerySchema } from '@/contracts/rooms';
+import { scheduleRangeQuerySchema } from '@/contracts/schedule';
 
 const ROOM_ID = '3f1d3c1e-9d3b-4f9a-8f5e-2b7a4c6d8e9f';
 

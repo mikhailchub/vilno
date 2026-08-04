@@ -16,8 +16,20 @@ export const scheduleRangeQuerySchema = z
 
 export type ScheduleRangeQuery = z.infer<typeof scheduleRangeQuerySchema>;
 
-export const roomsQuerySchema = z.object({
-  minCapacity: z.coerce.number().int().positive().optional(),
-});
+/** One booking as the weekly schedule reads it directly from the application service. */
+export interface ScheduleBooking {
+  readonly id: string;
+  readonly roomId: string;
+  readonly userId: string;
+  readonly title: string;
+  readonly startAt: Date;
+  readonly endAt: Date;
+  readonly authorName: string;
+}
 
-export type RoomsQuery = z.infer<typeof roomsQuerySchema>;
+export interface RoomSchedule {
+  readonly roomId: string;
+  readonly from: Date;
+  readonly to: Date;
+  readonly bookings: readonly ScheduleBooking[];
+}
