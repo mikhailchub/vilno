@@ -22,8 +22,7 @@ Co-Authored-By: Name <email@example.com>
 The blank line after the subject is not optional. Without it git treats everything up to the
 first blank line as the subject, and `git log --oneline` prints the entire message on one line.
 
-The trailer appears only when the commit actually had a co-author, in exactly that casing. Solo
-commits end after the last section.
+The trailer appears only when the commit actually had a co-author either a human or an agent (with significant contribution), in exactly that casing. Solo commits end after the last section.
 
 ## Rules
 
