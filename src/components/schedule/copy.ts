@@ -23,11 +23,11 @@ export const scheduleCopy = {
   nextWeek: 'Next week',
   thisWeek: 'This week',
   calendarNavigation: 'Calendar week navigation',
-  weekLabel: (week: string, first: string, last: string) => `${week} · ${first}–${last}`,
+  weekLabel: (week: string, range: string) => `${week} · ${range}`,
   noBookings: 'No bookings this week',
   roomIsFree: (room: string) => `${room} is free from 09:00 to 19:00 every day.`,
   chooseSlot: 'Pick a slot to start.',
-  viewAvailableSlots: 'View available slots',
+  newBooking: 'New booking',
   scheduleError: 'Schedule could not be loaded',
   scheduleErrorDetail:
     'The server did not answer. Your session is still active — nothing was lost.',

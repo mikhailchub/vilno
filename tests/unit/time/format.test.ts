@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { formatInZone, isoWeekKey, isValidTimeZone, zoneOffsetLabel } from '@/domain/time';
+import {
+  formatInZone,
+  formatWeekRange,
+  isoWeekKey,
+  isValidTimeZone,
+  zoneOffsetLabel,
+} from '@/domain/time';
 
 const summer = new Date(Date.UTC(2026, 6, 20, 6, 0)); // Mon 20 Jul, 09:00 office time
 const winter = new Date(Date.UTC(2026, 0, 20, 8, 0));
@@ -70,11 +76,40 @@ describe('formatInZone', () => {
     expect(formatInZone(summer, 'Europe/Kyiv', 'uk', 'date')).toBe('пн 20 лип.');
   });
 
+  it('renders compact grid header parts', () => {
+    expect(formatInZone(summer, 'Europe/Kyiv', 'en', 'weekday')).toBe('Mon');
+    expect(formatInZone(summer, 'Europe/Kyiv', 'en', 'numericDate')).toBe('20.07');
+  });
+
   it('renders a combined date and time', () => {
     expect(formatInZone(summer, 'Europe/Kyiv', 'en', 'dateTime')).toBe('Mon 20 Jul, 09:00');
   });
 
   it('throws on an unknown zone', () => {
     expect(() => formatInZone(summer, 'Not/AZone', 'en', 'time')).toThrow(RangeError);
+  });
+});
+
+describe('formatWeekRange', () => {
+  it('compresses a range within one month', () => {
+    expect(
+      formatWeekRange(
+        new Date(Date.UTC(2026, 7, 3, 6)),
+        new Date(Date.UTC(2026, 7, 9, 6)),
+        'Europe/Kyiv',
+        'en',
+      ),
+    ).toBe('3–9 Aug 2026');
+  });
+
+  it('keeps both month names across a month boundary', () => {
+    expect(
+      formatWeekRange(
+        new Date(Date.UTC(2026, 6, 27, 6)),
+        new Date(Date.UTC(2026, 7, 2, 6)),
+        'Europe/Kyiv',
+        'en',
+      ),
+    ).toBe('27 Jul–2 Aug 2026');
   });
 });

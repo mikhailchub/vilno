@@ -1,13 +1,14 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 
 import type { Room } from '@/contracts/rooms';
 
 import { scheduleCopy } from './copy';
 
 const STORAGE_KEY = 'vilno:rooms-rail-collapsed';
+const COLLAPSED_ATTRIBUTE = 'collapsed';
 const CAPACITY_OPTIONS = [4, 6, 8, 10, 12, 20] as const;
 
 type RoomRailProps = {
@@ -43,8 +44,11 @@ export function RoomRail(props: RoomRailProps) {
   const filterActive = minCapacity !== undefined;
   const collapsed = filterActive ? false : collapsedPreference;
 
-  useEffect(() => {
-    setCollapsedPreference(localStorage.getItem(STORAGE_KEY) === 'true');
+  useLayoutEffect(() => {
+    const stored = localStorage.getItem(STORAGE_KEY) === 'true';
+    setCollapsedPreference(stored);
+    if (stored) document.documentElement.dataset.roomRail = COLLAPSED_ATTRIBUTE;
+    else delete document.documentElement.dataset.roomRail;
   }, []);
 
   function toggleCollapsed() {
@@ -52,6 +56,8 @@ export function RoomRail(props: RoomRailProps) {
     setCollapsedPreference((current) => {
       const next = !current;
       localStorage.setItem(STORAGE_KEY, String(next));
+      if (next) document.documentElement.dataset.roomRail = COLLAPSED_ATTRIBUTE;
+      else delete document.documentElement.dataset.roomRail;
       return next;
     });
   }
@@ -66,7 +72,7 @@ export function RoomRail(props: RoomRailProps) {
 
   return (
     <aside
-      className={`room-rail${collapsed ? ' room-rail--collapsed' : ''}`}
+      className={`room-rail${collapsed ? ' room-rail--collapsed' : ''}${filterActive ? ' room-rail--filter-active' : ''}`}
       aria-label={scheduleCopy.rooms}
     >
       <div className="room-rail__heading">
@@ -80,7 +86,12 @@ export function RoomRail(props: RoomRailProps) {
           aria-label={collapsed ? scheduleCopy.expandRooms : scheduleCopy.collapseRooms}
           aria-expanded={!collapsed}
         >
-          {collapsed ? '»' : '«'}
+          <span className="room-rail__toggle-expand" aria-hidden="true">
+            »
+          </span>
+          <span className="room-rail__toggle-collapse" aria-hidden="true">
+            «
+          </span>
         </button>
       </div>
 
@@ -114,18 +125,13 @@ export function RoomRail(props: RoomRailProps) {
               aria-label={`${room.nameEn}, ${meta}`}
               aria-current={room.id === activeRoomId ? 'page' : undefined}
             >
-              {collapsed ? (
-                <span className="room-link__initial" aria-hidden="true">
-                  {room.nameEn.slice(0, 1)}
-                </span>
-              ) : (
-                <>
-                  <span className="room-link__name">{room.nameEn}</span>
-                  <span className="room-link__meta tabular">
-                    {room.floor} · {room.capacity}
-                  </span>
-                </>
-              )}
+              <span className="room-link__initial" aria-hidden="true">
+                {room.nameEn.slice(0, 1)}
+              </span>
+              <span className="room-link__name">{room.nameEn}</span>
+              <span className="room-link__meta tabular">
+                {room.floor} · {room.capacity}
+              </span>
             </Link>
           );
         })}

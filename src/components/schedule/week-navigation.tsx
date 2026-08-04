@@ -1,6 +1,6 @@
 import {
   addOfficeDays,
-  formatInZone,
+  formatWeekRange,
   isoWeekKey,
   nowUtc,
   officeDateOf,
@@ -41,8 +41,7 @@ export function WeekNavigation({ roomId, days, tzQuery, minCapacity }: WeekNavig
 
   const week = isoWeekKey(first);
   const todayWeek = isoWeekKey(officeDateOf(nowUtc()));
-  const rangeStart = formatInZone(weekStartInstant(first), OFFICE_TZ, 'en', 'date');
-  const rangeEnd = formatInZone(weekStartInstant(last), OFFICE_TZ, 'en', 'date');
+  const range = formatWeekRange(weekStartInstant(first), weekStartInstant(last), OFFICE_TZ, 'en');
   const baseQuery = { tzQuery, minCapacity };
 
   return (
@@ -56,7 +55,7 @@ export function WeekNavigation({ roomId, days, tzQuery, minCapacity }: WeekNavig
           ‹
         </a>
         <span className="week-navigation__label tabular">
-          {scheduleCopy.weekLabel(week.slice(5), rangeStart, rangeEnd)}
+          {scheduleCopy.weekLabel(week.slice(5), range)}
         </span>
         <a
           className="icon-button"

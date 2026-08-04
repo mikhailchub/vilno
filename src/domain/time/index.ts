@@ -30,4 +30,4 @@ export {
 } from './office';
 export { buildWeekGrid, weekHasOffsetSplit } from './grid';
 export type { Fmt, Locale } from './format';
-export { formatInZone, isValidTimeZone, zoneOffsetLabel } from './format';
+export { formatInZone, formatWeekRange, isValidTimeZone, zoneOffsetLabel } from './format';

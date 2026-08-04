@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation';
+import { Suspense } from 'react';
 
 import { TimezoneSync } from '@/components/timezone-sync';
 import { scheduleCopy } from '@/components/schedule/copy';
@@ -24,6 +25,27 @@ type RoomPageProps = {
   }>;
 };
 
+async function ScheduleGrid({
+  actor,
+  room,
+  days,
+  userTimeZone,
+}: {
+  actor: Awaited<ReturnType<typeof requirePageUser>>;
+  room: Awaited<ReturnType<typeof listRooms>>[number];
+  days: ReturnType<typeof officeWeek>;
+  userTimeZone: string;
+}) {
+  try {
+    const schedule = await listRoomSchedule(actor, room.id, weekRange(days));
+    return (
+      <WeekGrid room={room} days={days} userTimeZone={userTimeZone} bookings={schedule.bookings} />
+    );
+  } catch {
+    return <ScheduleErrorState />;
+  }
+}
+
 export default async function RoomPage({ params, searchParams }: RoomPageProps) {
   const actor = await requirePageUser();
   const { roomId } = await params;
@@ -39,16 +61,6 @@ export default async function RoomPage({ params, searchParams }: RoomPageProps) 
     minCapacity === undefined ? allRooms : await listRooms(actor, { minCapacity });
   const requestedWeek = typeof query.week === 'string' ? parseIsoWeekKey(query.week) : null;
   const days = officeWeek(requestedWeek ?? nowUtc());
-
-  let schedule: Awaited<ReturnType<typeof listRoomSchedule>> | null = null;
-  let scheduleFailed = false;
-  if (timeZone !== null) {
-    try {
-      schedule = await listRoomSchedule(actor, activeRoom.id, weekRange(days));
-    } catch {
-      scheduleFailed = true;
-    }
-  }
 
   return (
     <main className="schedule-page" key={timeZone ?? 'timezone-bootstrap'}>
@@ -83,15 +95,10 @@ export default async function RoomPage({ params, searchParams }: RoomPageProps) 
 
           {timeZone === null ? (
             <GridSkeleton />
-          ) : scheduleFailed || schedule === null ? (
-            <ScheduleErrorState />
           ) : (
-            <WeekGrid
-              room={activeRoom}
-              days={days}
-              userTimeZone={timeZone}
-              bookings={schedule.bookings}
-            />
+            <Suspense fallback={<GridSkeleton label={scheduleCopy.loadingSchedule} />}>
+              <ScheduleGrid actor={actor} room={activeRoom} days={days} userTimeZone={timeZone} />
+            </Suspense>
           )}
         </div>
       </section>

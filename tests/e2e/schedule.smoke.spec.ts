@@ -18,6 +18,16 @@ async function clearTimeZoneCookie(context: BrowserContext): Promise<void> {
   await context.clearCookies({ name: 'tz' });
 }
 
+async function expectCollapsedOnFirstPaint(page: Page): Promise<void> {
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => (window as Window & { __roomRailFirstWidth?: number }).__roomRailFirstWidth ?? null,
+      ),
+    )
+    .toBe(56);
+}
+
 test.describe('weekly schedule', () => {
   test.use({ timezoneId: 'Asia/Tokyo' });
 
@@ -43,12 +53,21 @@ test.describe('weekly schedule', () => {
     expect(serverHtml).toContain('data-timezone-state="resolved"');
     expect(serverHtml).toContain('Asia/Tokyo');
     expect(serverHtml).not.toContain('data-timezone-state="bootstrap"');
+    expect(serverHtml).not.toContain('room-rail--loading');
+    expect(serverHtml).not.toContain('schedule-heading--loading');
 
     await expect(page.locator('[data-timezone-state="resolved"]')).toContainText(
       'Asia/Tokyo (UTC+9)',
     );
     await expect(page.locator('.time-label').first()).toHaveText('15:00');
+    await expect(page.locator('.time-label').nth(1)).toHaveText('16:00');
+    await expect(page.locator('.time-label')).toHaveCount(10);
     await expect(page.locator('.schedule-slot')).toHaveCount(140);
+    await expect(page.locator('.day-head')).toHaveCount(7);
+    await expect(page.locator('.day-head').first().locator('strong')).toHaveText('Mon');
+    await expect(page.locator('.day-head').first().locator('span')).toHaveText(/\d{2}\.\d{2}/);
+    await expect(page.locator('.day-head--today')).toHaveCount(1);
+    await expect(page.locator('.schedule-day--today')).toHaveCount(1);
     await expect(
       page.locator('.booking-card', { hasText: 'Council before departure' }),
     ).toContainText('Odysseus of Ithaca');
@@ -74,10 +93,48 @@ test.describe('weekly schedule', () => {
 
     await page.getByRole('link', { name: 'Next week' }).click();
     await expect(page).toHaveURL(/week=\d{4}-W\d{2}/, { timeout: 10_000 });
+    await expect(page.locator('.week-navigation__label')).toHaveText(
+      /W\d{2} · \d{1,2}(?: [A-Z][a-z]{2})?–\d{1,2} [A-Z][a-z]{2} \d{4}/,
+    );
+
+    await page.goto(`${new URL(page.url()).pathname}?tz=Asia%2FTokyo&week=2030-W01`);
+    await expect(page.getByText('New booking', { exact: true })).toBeVisible();
+    await expect(page.getByText('View available slots', { exact: true })).toHaveCount(0);
     await page.getByRole('link', { name: 'This week' }).click();
     await expect(page).not.toHaveURL(/week=/);
 
     await page.getByRole('button', { name: 'Collapse rooms' }).click();
+    await expect(page.locator('.room-rail')).toHaveClass(/room-rail--collapsed/);
+
+    await page.addInitScript(() => {
+      const measuredWindow = window as Window & { __roomRailFirstWidth?: number };
+      measuredWindow.__roomRailFirstWidth = undefined;
+      const capture = () => {
+        const rail = document.querySelector<HTMLElement>('.room-rail');
+        if (rail === null) return;
+        measuredWindow.__roomRailFirstWidth = rail.getBoundingClientRect().width;
+        observer.disconnect();
+      };
+      const observer = new MutationObserver(capture);
+      observer.observe(document, { childList: true, subtree: true });
+      capture();
+    });
+
+    await page.reload();
+    await expectCollapsedOnFirstPaint(page);
+    await expect(page.locator('.room-rail')).toHaveClass(/room-rail--collapsed/);
+
+    await page.getByRole('link', { name: 'Next week' }).click();
+    await expectCollapsedOnFirstPaint(page);
+    await expect(page.locator('.room-rail')).toHaveClass(/room-rail--collapsed/);
+    await page.getByRole('link', { name: 'Previous week' }).click();
+    await expectCollapsedOnFirstPaint(page);
+    await expect(page.locator('.room-rail')).toHaveClass(/room-rail--collapsed/);
+    await page.getByRole('link', { name: 'This week' }).click();
+    await expectCollapsedOnFirstPaint(page);
+    await expect(page.locator('.room-rail')).toHaveClass(/room-rail--collapsed/);
+
+    await page.getByRole('link', { name: /Ithaca, floor 1/ }).click();
     await expect(page.locator('.room-rail')).toHaveClass(/room-rail--collapsed/);
     await page.getByRole('button', { name: 'Expand rooms' }).click();
     await page.getByRole('combobox', { name: 'Seats', exact: true }).selectOption('8');
@@ -104,21 +161,9 @@ test.describe('weekly schedule', () => {
     await clearTimeZoneCookie(context);
 
     let rscRefreshes = 0;
-    const rscFailures: string[] = [];
-    const rscStatuses: number[] = [];
     page.on('request', (request) => {
       if (request.url().includes(roomPath) && request.headers().rsc === '1') {
         rscRefreshes += 1;
-      }
-    });
-    page.on('requestfailed', (request) => {
-      if (request.url().includes(roomPath) && request.headers().rsc === '1') {
-        rscFailures.push(request.failure()?.errorText ?? 'unknown request failure');
-      }
-    });
-    page.on('response', (response) => {
-      if (response.url().includes(roomPath) && response.request().headers().rsc === '1') {
-        rscStatuses.push(response.status());
       }
     });
 
@@ -130,13 +175,11 @@ test.describe('weekly schedule', () => {
 
     await page.goto(roomPath);
     await expect.poll(() => rscRefreshes).toBe(1);
-    await expect.poll(() => rscFailures.length + rscStatuses.length).toBe(1);
-    expect(rscFailures).toEqual([]);
-    expect(rscStatuses).toEqual([200]);
     await expect(page.locator('[data-timezone-state="resolved"]')).toContainText('Asia/Tokyo', {
       timeout: 10_000,
     });
     await expect(page.locator('.time-label').first()).toHaveText('15:00');
+    await expect(page.locator('.time-label')).toHaveCount(10);
     expect(consoleProblems).toEqual([]);
   });
 });

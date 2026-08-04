@@ -8,8 +8,6 @@ import {
   officeDateOf,
   OFFICE_TZ,
   SLOT_MIN,
-  weekHasOffsetSplit,
-  zoneOffsetLabel,
   type OfficeDate,
   type WeekGridColumn,
 } from '@/domain/time';
@@ -30,6 +28,7 @@ type GridSkeletonProps = {
 
 const SKELETON_DAYS = Array.from({ length: 7 }, (_, index) => index);
 const SKELETON_SLOTS = Array.from({ length: 20 }, (_, index) => index);
+const SKELETON_HOURS = Array.from({ length: 10 }, (_, index) => index);
 
 function bookingPlacement(booking: ScheduleBooking, column: WeekGridColumn) {
   const slot = column.cells.findIndex((cell) => cell.start.getTime() === booking.startAt.getTime());
@@ -75,15 +74,17 @@ function DayColumn({
   bookings,
   userTimeZone,
   weekend,
+  today,
 }: {
   column: WeekGridColumn;
   bookings: readonly ScheduleBooking[];
   userTimeZone: string;
   weekend: boolean;
+  today: boolean;
 }) {
   return (
     <div
-      className={`schedule-day${weekend ? ' schedule-day--weekend' : ''}${column.cells[0]?.userDateShift !== 0 ? ' schedule-day--shifted' : ''}`}
+      className={`schedule-day${weekend ? ' schedule-day--weekend' : ''}${today ? ' schedule-day--today' : ''}${column.cells[0]?.userDateShift !== 0 ? ' schedule-day--shifted' : ''}`}
     >
       {column.cells.map((cell) => (
         <div className="schedule-slot" style={{ gridRow: cell.slotIndex + 1 }} key={cell.slotIndex}>
@@ -132,8 +133,8 @@ export function GridSkeleton({ label = scheduleCopy.preparingSchedule }: GridSke
       </div>
       <div className="schedule-grid__body">
         <div className="time-gutter">
-          {SKELETON_SLOTS.map((slot) => (
-            <div className="time-label" key={slot}>
+          {SKELETON_HOURS.map((hour) => (
+            <div className="time-label" style={{ gridRow: `${hour * 2 + 1} / span 2` }} key={hour}>
               <span />
             </div>
           ))}
@@ -168,7 +169,6 @@ export function WeekGrid({ room, days, userTimeZone, bookings }: WeekGridProps) 
   const referenceColumn =
     grid.columns.find((column) => column.officeDate === today) ?? grid.columns[0];
   if (referenceColumn === undefined) throw new RangeError('weekly grid needs at least one day');
-  const offsetSplit = weekHasOffsetSplit(days, userTimeZone);
 
   return (
     <div className="schedule-grid" id="schedule-grid" data-testid="schedule-grid">
@@ -176,24 +176,16 @@ export function WeekGrid({ room, days, userTimeZone, bookings }: WeekGridProps) 
         <div className="time-head" aria-hidden="true" />
         {grid.columns.map((column, index) => {
           const first = column.cells[0];
-          const last = column.cells.at(-1);
-          if (first === undefined || last === undefined) return null;
-          const officeDate = formatInZone(first.start, OFFICE_TZ, 'en', 'date');
-          const userStartDate = formatInZone(first.start, userTimeZone, 'en', 'date');
-          const userEndDate = formatInZone(last.start, userTimeZone, 'en', 'date');
-          const shifted = first.userDateShift !== 0 || last.userDateShift !== 0;
+          if (first === undefined) return null;
+          const isToday = column.officeDate === today;
           return (
             <div
-              className={`day-head${index >= 5 ? ' day-head--weekend' : ''}`}
+              className={`day-head${index >= 5 ? ' day-head--weekend' : ''}${isToday ? ' day-head--today' : ''}`}
               key={column.officeDate}
             >
-              <strong>{officeDate}</strong>
+              <strong>{formatInZone(first.start, OFFICE_TZ, 'en', 'weekday')}</strong>
               <span className="tabular">
-                {shifted
-                  ? `${userStartDate} → ${userEndDate}`
-                  : offsetSplit
-                    ? zoneOffsetLabel(first.start, userTimeZone)
-                    : column.officeDate}
+                {formatInZone(first.start, OFFICE_TZ, 'en', 'numericDate')}
               </span>
             </div>
           );
@@ -202,11 +194,18 @@ export function WeekGrid({ room, days, userTimeZone, bookings }: WeekGridProps) 
 
       <div className="schedule-grid__body">
         <div className="time-gutter">
-          {referenceColumn.cells.map((cell) => (
-            <time className="time-label" dateTime={cell.start.toISOString()} key={cell.slotIndex}>
-              {formatInZone(cell.start, userTimeZone, 'en', 'time')}
-            </time>
-          ))}
+          {referenceColumn.cells
+            .filter((cell) => cell.slotIndex % 2 === 0)
+            .map((cell) => (
+              <time
+                className="time-label"
+                dateTime={cell.start.toISOString()}
+                style={{ gridRow: `${cell.slotIndex + 1} / span 2` }}
+                key={cell.slotIndex}
+              >
+                {formatInZone(cell.start, userTimeZone, 'en', 'time')}
+              </time>
+            ))}
         </div>
         {grid.columns.map((column, index) => (
           <DayColumn
@@ -214,6 +213,7 @@ export function WeekGrid({ room, days, userTimeZone, bookings }: WeekGridProps) 
             bookings={bookings}
             userTimeZone={userTimeZone}
             weekend={index >= 5}
+            today={column.officeDate === today}
             key={column.officeDate}
           />
         ))}
@@ -225,7 +225,7 @@ export function WeekGrid({ room, days, userTimeZone, bookings }: WeekGridProps) 
               <p>{scheduleCopy.roomIsFree(room.nameEn)}</p>
               <p>{scheduleCopy.chooseSlot}</p>
               <a className="empty-state-link" href="#schedule-grid">
-                {scheduleCopy.viewAvailableSlots}
+                {scheduleCopy.newBooking}
               </a>
             </div>
           </div>

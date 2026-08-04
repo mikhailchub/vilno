@@ -2,7 +2,7 @@ import { DateTime, IANAZone } from 'luxon';
 
 export type Locale = 'en' | 'uk';
 
-export type Fmt = 'time' | 'date' | 'dateTime';
+export type Fmt = 'time' | 'date' | 'dateTime' | 'weekday' | 'numericDate';
 
 // 'en' maps to en-GB deliberately: the office runs on a 24-hour clock and the grid axis is
 // 24-hour for everyone, so a 12-hour AM/PM rendering would clash with the surrounding UI.
@@ -12,6 +12,8 @@ const FMT_PATTERN: Record<Fmt, string> = {
   time: 'HH:mm',
   date: 'ccc d LLL',
   dateTime: 'ccc d LLL, HH:mm',
+  weekday: 'ccc',
+  numericDate: 'dd.MM',
 };
 
 export function formatInZone(instant: Date, tz: string, locale: Locale, fmt: Fmt): string {
@@ -20,6 +22,22 @@ export function formatInZone(instant: Date, tz: string, locale: Locale, fmt: Fmt
     throw new RangeError(`cannot format in "${tz}"`);
   }
   return dt.toFormat(FMT_PATTERN[fmt]);
+}
+
+/** Compact calendar range used between the week controls: `3–9 Aug 2026`. */
+export function formatWeekRange(first: Date, last: Date, tz: string, locale: Locale): string {
+  const start = DateTime.fromJSDate(first, { zone: tz }).setLocale(LOCALE_TAG[locale]);
+  const end = DateTime.fromJSDate(last, { zone: tz }).setLocale(LOCALE_TAG[locale]);
+  if (!start.isValid || !end.isValid) {
+    throw new RangeError(`cannot format week range in "${tz}"`);
+  }
+  if (start.year !== end.year) {
+    return `${start.toFormat('d LLL yyyy')}–${end.toFormat('d LLL yyyy')}`;
+  }
+  if (start.month !== end.month) {
+    return `${start.toFormat('d LLL')}–${end.toFormat('d LLL yyyy')}`;
+  }
+  return `${start.toFormat('d')}–${end.toFormat('d LLL yyyy')}`;
 }
 
 /** 'UTC+3', 'UTC-7', 'UTC+5:30' — the label next to every rendered time (§6.2). */

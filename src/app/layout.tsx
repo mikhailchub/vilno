@@ -14,13 +14,18 @@ export const metadata: Metadata = {
   description: 'Meeting room booking for a small office.',
 };
 
+const roomRailPreferenceScript = `try{if(localStorage.getItem('vilno:rooms-rail-collapsed')==='true'){document.documentElement.dataset.roomRail='collapsed'}}catch{}`;
+
 export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: roomRailPreferenceScript }} />
+      </head>
       <body>{children}</body>
     </html>
   );
