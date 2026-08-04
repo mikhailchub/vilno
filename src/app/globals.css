@@ -51,6 +51,28 @@ a {
   font-size: 1.125rem;
 }
 
+.timezone-skeleton {
+  display: grid;
+  gap: 10px;
+  width: min(100%, 520px);
+  margin-top: 24px;
+}
+
+.timezone-skeleton span {
+  display: block;
+  height: 18px;
+  border-radius: 6px;
+  background: var(--line);
+}
+
+.timezone-skeleton span:nth-child(2) {
+  width: 84%;
+}
+
+.timezone-skeleton span:nth-child(3) {
+  width: 68%;
+}
+
 .eyebrow {
   margin: 0;
   color: var(--accent);
