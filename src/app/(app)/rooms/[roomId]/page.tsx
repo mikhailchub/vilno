@@ -100,12 +100,17 @@ export default async function RoomPage({ params, searchParams }: RoomPageProps) 
               </div>
               <TimeZoneBanner days={days} userTimeZone={timeZone} />
             </div>
-            <WeekNavigation
-              roomId={activeRoom.id}
-              days={days}
-              tzQuery={typeof query.tz === 'string' ? query.tz : undefined}
-              minCapacity={minCapacity}
-            />
+            <div className="schedule-heading__actions">
+              <a className="text-button" href="/my-bookings">
+                {scheduleCopy.myBookings}
+              </a>
+              <WeekNavigation
+                roomId={activeRoom.id}
+                days={days}
+                tzQuery={typeof query.tz === 'string' ? query.tz : undefined}
+                minCapacity={minCapacity}
+              />
+            </div>
           </header>
 
           {timeZone === null ? (

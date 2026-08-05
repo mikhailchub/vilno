@@ -1,6 +1,6 @@
 import 'server-only';
 
-import { and, eq, gt, lt } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, lt, lte, or } from 'drizzle-orm';
 
 import type { BookingView, CreateBookingBody } from '@/contracts/booking';
 import {
@@ -9,8 +9,9 @@ import {
   TITLE_MAX_LENGTH,
   TITLE_MIN_LENGTH,
 } from '@/contracts/limits';
+import { encodeCursor, type MyBookingsPage, type MyBookingsQuery } from '@/contracts/my-bookings';
 import { checkBookingRules, type BookingRuleCode } from '@/domain/booking-rules';
-import { OFFICE_TZ, SLOT_MIN } from '@/domain/time';
+import { nowUtc, OFFICE_TZ, SLOT_MIN } from '@/domain/time';
 
 import { db } from '../db/client';
 import { bookings, rooms } from '../db/schema';
@@ -161,4 +162,56 @@ export async function cancelBooking(actor: AuthUser, bookingId: string): Promise
     throw new ApiError('BOOKING_NOT_FOUND', 'That booking no longer exists.');
   }
   throw new ApiError('FORBIDDEN', 'Only the booking owner can cancel it.');
+}
+
+/**
+ * Lists one actor's bookings, keyset-paginated on `(start_at, id)` (§5). "upcoming" reads
+ * forward from the cursor in ascending order; "past" reads backward in descending order —
+ * the two scopes are mirror images of the same query, never a second code path.
+ */
+export async function listMyBookings(
+  actor: AuthUser,
+  query: MyBookingsQuery,
+): Promise<MyBookingsPage> {
+  const now = nowUtc();
+  const upcoming = query.scope === 'upcoming';
+  const withinScope = upcoming ? gt(bookings.endAt, now) : lte(bookings.endAt, now);
+  const afterCursor =
+    query.cursor === undefined
+      ? undefined
+      : upcoming
+        ? or(
+            gt(bookings.startAt, query.cursor.startAt),
+            and(eq(bookings.startAt, query.cursor.startAt), gt(bookings.id, query.cursor.id)),
+          )
+        : or(
+            lt(bookings.startAt, query.cursor.startAt),
+            and(eq(bookings.startAt, query.cursor.startAt), lt(bookings.id, query.cursor.id)),
+          );
+
+  const rows = await db()
+    .select({
+      id: bookings.id,
+      roomId: bookings.roomId,
+      roomName: rooms.nameEn,
+      title: bookings.title,
+      startAt: bookings.startAt,
+      endAt: bookings.endAt,
+    })
+    .from(bookings)
+    .innerJoin(rooms, eq(bookings.roomId, rooms.id))
+    .where(and(eq(bookings.userId, actor.id), withinScope, afterCursor))
+    .orderBy(
+      upcoming ? asc(bookings.startAt) : desc(bookings.startAt),
+      upcoming ? asc(bookings.id) : desc(bookings.id),
+    )
+    .limit(query.limit + 1);
+
+  const hasMore = rows.length > query.limit;
+  const items = hasMore ? rows.slice(0, query.limit) : rows;
+  const last = items.at(-1);
+  const nextCursor =
+    hasMore && last !== undefined ? encodeCursor({ startAt: last.startAt, id: last.id }) : null;
+
+  return { items, nextCursor };
 }

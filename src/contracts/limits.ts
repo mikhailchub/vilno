@@ -25,3 +25,8 @@ export const NAME_MAX_LENGTH = 80;
 // single request could insert arbitrarily many rows; 12 covers a quarter of weekly meetings.
 export const MIN_SERIES_OCCURRENCES = 2;
 export const MAX_SERIES_OCCURRENCES = 12;
+
+// /my-bookings page size: small enough to read at a glance, large enough that "load more"
+// stays rare for a normal history.
+export const MY_BOOKINGS_PAGE_SIZE_DEFAULT = 10;
+export const MY_BOOKINGS_PAGE_SIZE_MAX = 50;

@@ -35,4 +35,5 @@ export const scheduleCopy = {
   cancelableBookingLabel: (title: string, start: string, end: string) =>
     `${title}, your booking, ${start} to ${end}. Press to cancel.`,
   shiftedDayLabel: (shift: -1 | 1) => (shift > 0 ? 'plus one day' : 'minus one day'),
+  myBookings: 'My bookings',
 } as const;
