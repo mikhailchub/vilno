@@ -21,6 +21,7 @@ import {
 } from '@/domain/time';
 import { getDictionary, localizedRoomName } from '@/i18n';
 
+import { NowLine } from './now-line';
 import { ScheduleRetry } from './schedule-retry';
 
 type WeekGridProps = {
@@ -71,7 +72,10 @@ function BookingCard({
   const dict = getDictionary(locale);
   const start = formatInZone(booking.startAt, userTimeZone, locale, 'time');
   const end = formatInZone(booking.endAt, userTimeZone, locale, 'time');
-  const className = `booking-card booking-card--span-${Math.min(span, 3)}`;
+  // Own vs. someone else's is a fill the reader tells apart without hovering (§9.3); whether
+  // the booking can still be cancelled is a separate, narrower question decided below.
+  const own = booking.userId === currentUserId;
+  const className = `booking-card booking-card--span-${Math.min(span, 3)}${own ? ' booking-card--own' : ''}`;
   const style = { gridRow: `${slot + 1} / span ${span}` };
   const content = (
     <>
@@ -86,7 +90,7 @@ function BookingCard({
 
   // Only an own booking that has not ended yet can be cancelled (§5): the same predicate
   // that puts it in the "upcoming" section of /my-bookings decides the button here.
-  const cancelable = booking.userId === currentUserId && booking.endAt.getTime() > now.getTime();
+  const cancelable = own && booking.endAt.getTime() > now.getTime();
   if (!cancelable) {
     const label = dict.schedule.bookingLabel(booking.title, booking.authorName, start, end);
     return (
@@ -200,6 +204,7 @@ function DayColumn({
           />
         );
       })}
+      {today ? <NowLine officeDate={column.officeDate} /> : null}
     </div>
   );
 }
