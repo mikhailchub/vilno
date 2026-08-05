@@ -1,0 +1,160 @@
+import type { MyBookingsScope } from '@/contracts/my-bookings';
+import type { ErrorCode } from '@/contracts/error-codes';
+
+// The single source of truth for the SHAPE of every dictionary (§9.1). Deliberately no
+// `as const`: that would turn every value into a string literal type, and `uk` would then
+// have to repeat these exact English sentences to typecheck. Left as inferred `string` (and
+// as the inferred signature for every function value), a missing key, an extra key, or a
+// wrong nesting in `uk` is a `typecheck` failure instead of a silent gap in the UI.
+export const en = {
+  errors: {
+    VALIDATION_FAILED: 'Some fields need fixing.',
+    TITLE_INVALID: 'A title of 1 to 100 characters is required.',
+    NOT_ALIGNED: 'Bookings start and end on the half hour.',
+    DURATION_INVALID: 'A booking lasts between 30 minutes and 4 hours.',
+    OUTSIDE_WORKING_HOURS: 'A booking fits inside one office day, 09:00 to 19:00.',
+    IN_THE_PAST: 'That slot has already started. Pick a later one.',
+    SLOT_TAKEN: 'Someone booked this slot first. The grid now shows it as taken.',
+    ROOM_NOT_FOUND: 'That room is no longer available.',
+    BOOKING_NOT_FOUND: 'That booking is already gone.',
+    RANGE_TOO_LARGE: 'That date range is too large.',
+    EMAIL_TAKEN: 'That email address is already registered.',
+    INVALID_CREDENTIALS: 'That email or password is not right.',
+    UNAUTHENTICATED: 'Your session has ended. Sign in again.',
+    FORBIDDEN: 'That request was refused.',
+    EMAIL_NOT_VERIFIED: 'Confirm your email address to continue.',
+    VERIFICATION_INVALID: 'That verification link is no longer valid.',
+    TOO_MANY_REQUESTS: 'Too many attempts. Please wait and try again.',
+    INTERNAL_ERROR: 'Something went wrong on our side.',
+  } satisfies Record<ErrorCode, string>,
+
+  common: {
+    language: 'Language',
+  },
+
+  home: {
+    eyebrow: 'Meeting rooms, without the meeting-room drama',
+    tagline: 'Book a place for the conversation that needs one.',
+    createAccount: 'Create account',
+    signIn: 'Sign in',
+  },
+
+  auth: {
+    login: {
+      eyebrow: 'Welcome back',
+      title: 'Sign in to Vilno',
+      submit: 'Sign in',
+      pending: 'Signing in…',
+    },
+    register: {
+      eyebrow: 'Make space for good work',
+      title: 'Create your account',
+      submit: 'Create account',
+      pending: 'Creating account…',
+    },
+    name: 'Name',
+    email: 'Email',
+    password: 'Password',
+    genericError: 'Something went wrong. Please try again.',
+    unreachable: 'Vilno could not be reached. Please try again.',
+    newToVilno: 'New to Vilno?',
+    createAccountLink: 'Create an account',
+    alreadyHaveAccount: 'Already have an account?',
+    signInLink: 'Sign in',
+  },
+
+  booking: {
+    newBooking: 'New booking',
+    bookSlot: (day: string, start: string, end: string) => `Book ${day}, ${start}–${end}`,
+    weekFullyBooked: 'This week is fully booked',
+    dialogTitle: 'New booking',
+    room: 'Room',
+    day: 'Day',
+    from: 'From',
+    to: 'To',
+    dayFull: (label: string) => `${label} — no free slot`,
+    title: 'Title',
+    titlePlaceholder: 'What is this meeting about?',
+    submit: 'Create booking',
+    submitting: 'Creating…',
+    cancel: 'Cancel',
+    dismiss: 'Dismiss',
+    created: (title: string, day: string, start: string, end: string) =>
+      `Booked "${title}" on ${day}, ${start}–${end}`,
+    unreachable: 'Vilno could not be reached. Please try again.',
+    cancelDialogTitle: 'Cancel booking',
+    yourTime: 'Your time',
+    officeTime: 'Office time',
+    cancelWarning: 'This cannot be undone.',
+    keepBooking: 'Keep booking',
+    cancelBooking: 'Cancel booking',
+    cancelling: 'Cancelling…',
+    cancelled: (title: string) => `Cancelled "${title}"`,
+  },
+
+  schedule: {
+    rooms: 'Rooms',
+    availableRooms: 'Available rooms',
+    seats: 'Seats',
+    expandRooms: 'Expand rooms',
+    collapseRooms: 'Collapse rooms',
+    collapseBlocked: 'Clear the filter to collapse',
+    allCapacities: 'Any capacity',
+    clearFilter: 'Clear filter',
+    filteredRooms: (visible: number, total: number, capacity: number) =>
+      `${visible} of ${total} rooms seat ${capacity} or more`,
+    noFilteredRooms: (capacity: number) => `No rooms seat ${capacity} or more`,
+    roomsUnavailable: 'Rooms unavailable',
+    noConfiguredRooms: 'No meeting rooms have been configured.',
+    roomMeta: (floor: number, capacity: number) => `floor ${floor} · ${capacity} seats`,
+    preparingSchedule: 'Preparing your local schedule',
+    detectingTimeZone: 'Detecting your timezone…',
+    timesIn: 'Times in',
+    officeHours: 'office 09:00–19:00',
+    offsetChanges: 'Offsets change during this week; each affected day is labelled.',
+    previousWeek: 'Previous week',
+    nextWeek: 'Next week',
+    thisWeek: 'This week',
+    calendarNavigation: 'Calendar week navigation',
+    weekLabel: (week: string, range: string) => `${week} · ${range}`,
+    noBookings: 'No bookings this week',
+    roomIsFree: (room: string) => `${room} is free from 09:00 to 19:00 every day.`,
+    chooseSlot: 'Pick a slot to start.',
+    scheduleError: 'Schedule could not be loaded',
+    scheduleErrorDetail:
+      'The server did not answer. Your session is still active — nothing was lost.',
+    tryAgain: 'Try again',
+    bookingLabel: (title: string, author: string, start: string, end: string) =>
+      `${title}, booked by ${author}, ${start} to ${end}`,
+    cancelableBookingLabel: (title: string, start: string, end: string) =>
+      `${title}, your booking, ${start} to ${end}. Press to cancel.`,
+    shiftedDayLabel: (shift: -1 | 1): string => (shift > 0 ? 'plus one day' : 'minus one day'),
+    myBookings: 'My bookings',
+  },
+
+  myBookings: {
+    eyebrow: 'Your bookings',
+    title: 'My bookings',
+    backToSchedule: 'Back to schedule',
+    tabsLabel: 'Booking sections',
+    tabLabel: (scope: MyBookingsScope): string => (scope === 'upcoming' ? 'Upcoming' : 'Past'),
+    loadingRows: 'Loading your bookings',
+    empty: (scope: MyBookingsScope): string =>
+      scope === 'upcoming' ? 'No upcoming bookings' : 'No past bookings',
+    emptyDetail: (scope: MyBookingsScope): string =>
+      scope === 'upcoming'
+        ? 'Book a room and it will show up here.'
+        : 'Bookings move here once they end.',
+    goToSchedule: 'Go to schedule',
+    rowLabel: (title: string, room: string, day: string, time: string): string =>
+      `${title}, ${room}, ${day}, ${time}`,
+    cancel: 'Cancel',
+    loadMore: 'Load more',
+    loadingMore: 'Loading…',
+    loadMoreFailed: 'Could not load more bookings. Please try again.',
+    loadFailed: 'Your bookings could not be loaded',
+    loadFailedDetail: 'The server did not answer. Your session is still active — nothing was lost.',
+  },
+};
+
+export type Dictionary = typeof en;
