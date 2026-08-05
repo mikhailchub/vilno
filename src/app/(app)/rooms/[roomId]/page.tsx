@@ -99,7 +99,7 @@ export default async function RoomPage({ params, searchParams }: RoomPageProps) 
         />
         <div className="schedule-main">
           <header className="schedule-heading">
-            <div>
+            <div className="schedule-heading__info">
               <div className="schedule-heading__title">
                 <h1>{localizedRoomName(activeRoom, locale)}</h1>
                 <span className="tabular">

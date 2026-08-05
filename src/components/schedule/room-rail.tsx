@@ -10,6 +10,7 @@ import { getDictionary, localizedRoomName } from '@/i18n';
 const STORAGE_KEY = 'vilno:rooms-rail-collapsed';
 const COLLAPSED_ATTRIBUTE = 'collapsed';
 const CAPACITY_OPTIONS = [4, 6, 8, 10, 12, 20] as const;
+const NARROW_VIEWPORT_QUERY = '(max-width: 640px)';
 
 type RoomRailProps = {
   rooms: readonly Room[];
@@ -47,9 +48,16 @@ export function RoomRail(props: RoomRailProps) {
   const collapsed = filterActive ? false : collapsedPreference;
 
   useLayoutEffect(() => {
-    const stored = localStorage.getItem(STORAGE_KEY) === 'true';
-    setCollapsedPreference(stored);
-    if (stored) document.documentElement.dataset.roomRail = COLLAPSED_ATTRIBUTE;
+    const storedValue = localStorage.getItem(STORAGE_KEY);
+    // A phone screen has no room to spare for an open rail, so a first-ever visit there
+    // starts collapsed; any preference the user has actually chosen — on this device or a
+    // wide one synced through the same storage — always wins over the viewport guess.
+    const collapsed =
+      storedValue === null
+        ? window.matchMedia(NARROW_VIEWPORT_QUERY).matches
+        : storedValue === 'true';
+    setCollapsedPreference(collapsed);
+    if (collapsed) document.documentElement.dataset.roomRail = COLLAPSED_ATTRIBUTE;
     else delete document.documentElement.dataset.roomRail;
   }, []);
 

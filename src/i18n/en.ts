@@ -130,6 +130,10 @@ export const en = {
       `${title}, your booking, ${start} to ${end}. Press to cancel.`,
     shiftedDayLabel: (shift: -1 | 1): string => (shift > 0 ? 'plus one day' : 'minus one day'),
     myBookings: 'My bookings',
+    dayViewToggle: 'Day view',
+    weekViewToggle: 'Week view',
+    previousDay: 'Previous day',
+    nextDay: 'Next day',
   },
 
   myBookings: {

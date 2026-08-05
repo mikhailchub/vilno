@@ -21,6 +21,7 @@ import {
 } from '@/domain/time';
 import { getDictionary, localizedRoomName } from '@/i18n';
 
+import { DayViewFrame } from './day-view-frame';
 import { NowLine } from './now-line';
 import { ScheduleRetry } from './schedule-retry';
 
@@ -310,83 +311,90 @@ export function WeekGrid({
   const referenceColumn =
     grid.columns.find((column) => column.officeDate === today) ?? grid.columns[0];
   if (referenceColumn === undefined) throw new RangeError('weekly grid needs at least one day');
+  const todayIndex = grid.columns.findIndex((column) => column.officeDate === today);
   const options = dayOptions(grid, bookings, userTimeZone, now, locale);
   const hasFreeSlot = options.some((day) => day.slots.some((slot) => slot.free && slot.future));
 
   return (
     <BookingComposer roomId={room.id} roomName={roomName} days={options} locale={locale}>
-      <div className="schedule-grid" id="schedule-grid" data-testid="schedule-grid">
-        <div className="schedule-grid__header">
-          <div className="time-head" aria-hidden="true" />
-          {grid.columns.map((column, index) => {
-            const first = column.cells[0];
-            if (first === undefined) return null;
-            const isToday = column.officeDate === today;
-            return (
-              <div
-                className={`day-head${index >= 5 ? ' day-head--weekend' : ''}${isToday ? ' day-head--today' : ''}`}
-                key={column.officeDate}
-              >
-                <strong>{formatInZone(first.start, OFFICE_TZ, locale, 'weekday')}</strong>
-                <span className="tabular">
-                  {formatInZone(first.start, OFFICE_TZ, locale, 'numericDate')}
-                </span>
-              </div>
-            );
-          })}
-        </div>
-
-        <div className="schedule-grid__body">
-          <div className="time-gutter">
-            {referenceColumn.cells
-              .filter((cell) => cell.slotIndex % 2 === 0)
-              .map((cell) => (
-                <time
-                  className="time-label"
-                  dateTime={cell.start.toISOString()}
-                  style={{ gridRow: `${cell.slotIndex + 1} / span 2` }}
-                  key={cell.slotIndex}
+      <DayViewFrame
+        days={options}
+        initialDayIndex={todayIndex >= 0 ? todayIndex : 0}
+        locale={locale}
+      >
+        <div className="schedule-grid" id="schedule-grid" data-testid="schedule-grid">
+          <div className="schedule-grid__header">
+            <div className="time-head" aria-hidden="true" />
+            {grid.columns.map((column, index) => {
+              const first = column.cells[0];
+              if (first === undefined) return null;
+              const isToday = column.officeDate === today;
+              return (
+                <div
+                  className={`day-head${index >= 5 ? ' day-head--weekend' : ''}${isToday ? ' day-head--today' : ''}`}
+                  key={column.officeDate}
                 >
-                  {formatInZone(cell.start, userTimeZone, locale, 'time')}
-                </time>
-              ))}
+                  <strong>{formatInZone(first.start, OFFICE_TZ, locale, 'weekday')}</strong>
+                  <span className="tabular">
+                    {formatInZone(first.start, OFFICE_TZ, locale, 'numericDate')}
+                  </span>
+                </div>
+              );
+            })}
           </div>
-          {grid.columns.map((column, index) => {
-            const day = options[index];
-            return day === undefined ? null : (
-              <DayColumn
-                column={column}
-                day={day}
-                dayIndex={index}
-                bookings={bookings}
-                userTimeZone={userTimeZone}
-                roomName={roomName}
-                currentUserId={currentUserId}
-                now={now}
-                weekend={index >= 5}
-                today={column.officeDate === today}
-                locale={locale}
-                key={column.officeDate}
-              />
-            );
-          })}
 
-          {bookings.length === 0 ? (
-            <div className="schedule-state schedule-state--empty">
-              <div>
-                <h2>{dict.schedule.noBookings}</h2>
-                <p>{dict.schedule.roomIsFree(roomName)}</p>
-                <p>{dict.schedule.chooseSlot}</p>
-                <NewBookingButton
-                  className="empty-state-link"
-                  hasFreeSlot={hasFreeSlot}
-                  label={hasFreeSlot ? dict.booking.newBooking : dict.booking.weekFullyBooked}
-                />
-              </div>
+          <div className="schedule-grid__body">
+            <div className="time-gutter">
+              {referenceColumn.cells
+                .filter((cell) => cell.slotIndex % 2 === 0)
+                .map((cell) => (
+                  <time
+                    className="time-label"
+                    dateTime={cell.start.toISOString()}
+                    style={{ gridRow: `${cell.slotIndex + 1} / span 2` }}
+                    key={cell.slotIndex}
+                  >
+                    {formatInZone(cell.start, userTimeZone, locale, 'time')}
+                  </time>
+                ))}
             </div>
-          ) : null}
+            {grid.columns.map((column, index) => {
+              const day = options[index];
+              return day === undefined ? null : (
+                <DayColumn
+                  column={column}
+                  day={day}
+                  dayIndex={index}
+                  bookings={bookings}
+                  userTimeZone={userTimeZone}
+                  roomName={roomName}
+                  currentUserId={currentUserId}
+                  now={now}
+                  weekend={index >= 5}
+                  today={column.officeDate === today}
+                  locale={locale}
+                  key={column.officeDate}
+                />
+              );
+            })}
+
+            {bookings.length === 0 ? (
+              <div className="schedule-state schedule-state--empty">
+                <div>
+                  <h2>{dict.schedule.noBookings}</h2>
+                  <p>{dict.schedule.roomIsFree(roomName)}</p>
+                  <p>{dict.schedule.chooseSlot}</p>
+                  <NewBookingButton
+                    className="empty-state-link"
+                    hasFreeSlot={hasFreeSlot}
+                    label={hasFreeSlot ? dict.booking.newBooking : dict.booking.weekFullyBooked}
+                  />
+                </div>
+              </div>
+            ) : null}
+          </div>
         </div>
-      </div>
+      </DayViewFrame>
     </BookingComposer>
   );
 }

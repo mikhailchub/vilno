@@ -125,6 +125,10 @@ export const uk: Dictionary = {
       `${title}, ваше бронювання, з ${start} до ${end}. Натисніть, щоб скасувати.`,
     shiftedDayLabel: (shift) => (shift > 0 ? 'плюс один день' : 'мінус один день'),
     myBookings: 'Мої бронювання',
+    dayViewToggle: 'Вигляд дня',
+    weekViewToggle: 'Вигляд тижня',
+    previousDay: 'Попередній день',
+    nextDay: 'Наступний день',
   },
 
   myBookings: {

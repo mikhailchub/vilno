@@ -23,6 +23,7 @@
     "test:e2e:schedule": "playwright test tests/e2e/schedule.smoke.spec.ts",
     "test:e2e:create": "playwright test tests/e2e/create.smoke.spec.ts",
     "test:e2e:cancel": "playwright test tests/e2e/cancel.smoke.spec.ts",
+    "test:e2e:390px": "playwright test tests/e2e/390px.spec.ts",
     "db:setup": "tsx scripts/migrate.ts",
     "check:argon2": "tsx scripts/check-argon2.ts"
   },

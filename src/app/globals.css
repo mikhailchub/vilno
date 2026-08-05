@@ -1437,3 +1437,109 @@ html[data-room-rail='collapsed'] .room-rail:not(.room-rail--filter-active) .capa
   border-color: var(--color-danger-border);
   background: var(--color-danger-soft);
 }
+
+/* Hidden above the breakpoint below: on a wide screen the grid's own horizontal scroll
+   already shows every day at once, so a "day view" switch would be a control with nothing to
+   do. */
+.day-view-controls {
+  display: none;
+}
+
+/* Below this width the heading's own flex row (title block + actions block) is wider than
+   the viewport itself, so it forced the whole `.schedule-main` scroller to pan sideways just
+   to read the room name — the grid, which is meant to be the thing that scrolls, was along
+   for the ride. Wrapping the row keeps the heading's own width at or under the viewport, so
+   only the grid below it needs the horizontal scrollbar (§9.3). */
+@media (max-width: 640px) {
+  .schedule-page {
+    padding: var(--s2);
+  }
+
+  .schedule-heading {
+    flex-wrap: wrap;
+    min-height: 0;
+    align-items: flex-start;
+    padding: var(--s3) var(--s4) var(--s2);
+  }
+
+  .schedule-heading__info {
+    min-width: 0;
+  }
+
+  .schedule-heading h1 {
+    font-size: var(--text-20);
+  }
+
+  .schedule-heading__actions {
+    flex-wrap: wrap;
+    width: 100%;
+  }
+
+  .week-navigation__label {
+    min-width: 0;
+  }
+
+  .timezone-banner--pending {
+    min-width: 0;
+  }
+
+  .day-view-controls {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s2);
+    padding: 0 var(--s4);
+    margin-bottom: var(--s2);
+  }
+
+  .day-view-controls__nav {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+  }
+
+  .day-view-controls__label {
+    min-width: 84px;
+    color: var(--color-ink);
+    font-size: var(--text-12);
+    text-align: center;
+  }
+
+  /* Day view: the grid drops its 7-column min-width and shows one column beside the sticky
+     time gutter. Each `.day-head`/`.schedule-day` is an unclassed `<div>` sibling in document
+     order (Mon..Sun after the one time column), so `:nth-of-type` addresses the same column
+     by position in both rows without the server needing to render anything differently. */
+  .schedule-grid-shell[data-view='day'] .schedule-grid {
+    min-width: 0;
+  }
+
+  .schedule-grid-shell[data-view='day'] .schedule-grid__header,
+  .schedule-grid-shell[data-view='day'] .schedule-grid__body {
+    grid-template-columns: var(--time-col) 1fr;
+  }
+
+  .schedule-grid-shell[data-view='day'] .day-head,
+  .schedule-grid-shell[data-view='day'] .schedule-day {
+    display: none;
+  }
+
+  .schedule-grid-shell[data-view='day'][data-active-day='0'] .day-head:nth-of-type(2),
+  .schedule-grid-shell[data-view='day'][data-active-day='1'] .day-head:nth-of-type(3),
+  .schedule-grid-shell[data-view='day'][data-active-day='2'] .day-head:nth-of-type(4),
+  .schedule-grid-shell[data-view='day'][data-active-day='3'] .day-head:nth-of-type(5),
+  .schedule-grid-shell[data-view='day'][data-active-day='4'] .day-head:nth-of-type(6),
+  .schedule-grid-shell[data-view='day'][data-active-day='5'] .day-head:nth-of-type(7),
+  .schedule-grid-shell[data-view='day'][data-active-day='6'] .day-head:nth-of-type(8) {
+    display: block;
+  }
+
+  .schedule-grid-shell[data-view='day'][data-active-day='0'] .schedule-day:nth-of-type(2),
+  .schedule-grid-shell[data-view='day'][data-active-day='1'] .schedule-day:nth-of-type(3),
+  .schedule-grid-shell[data-view='day'][data-active-day='2'] .schedule-day:nth-of-type(4),
+  .schedule-grid-shell[data-view='day'][data-active-day='3'] .schedule-day:nth-of-type(5),
+  .schedule-grid-shell[data-view='day'][data-active-day='4'] .schedule-day:nth-of-type(6),
+  .schedule-grid-shell[data-view='day'][data-active-day='5'] .schedule-day:nth-of-type(7),
+  .schedule-grid-shell[data-view='day'][data-active-day='6'] .schedule-day:nth-of-type(8) {
+    display: grid;
+  }
+}
