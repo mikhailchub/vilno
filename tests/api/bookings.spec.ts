@@ -365,3 +365,86 @@ describe('POST /api/bookings', () => {
     expect(result.status).toBe(201);
   });
 });
+
+describe('DELETE /api/bookings/:id', () => {
+  async function booked(title: string): Promise<{ api: Client; id: string; date: OfficeDate }> {
+    const api = await signedIn();
+    const room = await roomId(api);
+    const date = freshOfficeDate();
+
+    const created = await api.post<BookingPayload>('/api/bookings', {
+      body: { roomId: room, title, startAt: at(date, 10), endAt: at(date, 11) },
+    });
+    expect(created.status).toBe(201);
+    return { api, id: created.body.booking.id, date };
+  }
+
+  it('lets the owner cancel their own booking, and it leaves the schedule', async () => {
+    const { api, id, date } = await booked('Council to be cancelled');
+
+    const result = await api.delete(`/api/bookings/${id}`);
+    expect(result.status).toBe(204);
+    expect(result.header('cache-control')).toContain('no-store');
+
+    const room = await roomId(api);
+    const range = new URLSearchParams({ from: at(date, 9), to: at(date, 19) });
+    const schedule = await api.get<SchedulePayload>(`/api/rooms/${room}/bookings?${range}`);
+    expect(schedule.body.bookings.map((booking) => booking.title)).not.toContain(
+      'Council to be cancelled',
+    );
+  });
+
+  it('refuses to cancel a booking owned by someone else, and it stays booked', async () => {
+    const { id, date } = await booked('Not yours to cancel');
+    const stranger = await signedIn();
+
+    const result = await stranger.delete<ErrorEnvelope>(`/api/bookings/${id}`);
+    expect(result.status).toBe(403);
+    expect(result.body.error.code).toBe('FORBIDDEN');
+
+    const room = await roomId(stranger);
+    const range = new URLSearchParams({ from: at(date, 9), to: at(date, 19) });
+    const schedule = await stranger.get<SchedulePayload>(`/api/rooms/${room}/bookings?${range}`);
+    expect(schedule.body.bookings.map((booking) => booking.title)).toContain('Not yours to cancel');
+  });
+
+  it('answers BOOKING_NOT_FOUND for a booking that does not exist', async () => {
+    const api = await signedIn();
+
+    const result = await api.delete<ErrorEnvelope>(
+      '/api/bookings/11111111-1111-4111-8111-111111111111',
+    );
+
+    expect(result.status).toBe(404);
+    expect(result.body.error.code).toBe('BOOKING_NOT_FOUND');
+  });
+
+  it('answers BOOKING_NOT_FOUND for a malformed id without touching the database', async () => {
+    const api = await signedIn();
+
+    const result = await api.delete<ErrorEnvelope>('/api/bookings/not-a-uuid');
+
+    expect(result.status).toBe(404);
+    expect(result.body.error.code).toBe('BOOKING_NOT_FOUND');
+  });
+
+  it('answers UNAUTHENTICATED without a session', async () => {
+    const { id } = await booked('Guarded by a session');
+
+    const result = await client().delete<ErrorEnvelope>(`/api/bookings/${id}`);
+
+    expect(result.status).toBe(401);
+    expect(result.body.error.code).toBe('UNAUTHENTICATED');
+  });
+
+  it('refuses a cancellation carrying a foreign Origin', async () => {
+    const { api, id } = await booked('Guarded by origin');
+
+    const result = await api.delete<ErrorEnvelope>(`/api/bookings/${id}`, {
+      headers: { origin: 'https://evil.example' },
+    });
+
+    expect(result.status).toBe(403);
+    expect(result.body.error.code).toBe('FORBIDDEN');
+  });
+});

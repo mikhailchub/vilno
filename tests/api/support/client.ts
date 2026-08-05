@@ -24,6 +24,7 @@ export interface SendOptions {
 export interface Client {
   get<T>(path: string, options?: SendOptions): Promise<ApiResult<T>>;
   post<T>(path: string, options?: SendOptions): Promise<ApiResult<T>>;
+  delete<T>(path: string, options?: SendOptions): Promise<ApiResult<T>>;
   /** The current value of a stored cookie, or undefined once it has been cleared. */
   cookie(name: string): string | undefined;
   /** Replaces the jar, to imitate a different browser or a tampered cookie. */
@@ -94,6 +95,7 @@ export function client(): Client {
   return {
     get: (path, options = {}) => send('GET', path, options),
     post: (path, options = {}) => send('POST', path, options),
+    delete: (path, options = {}) => send('DELETE', path, options),
     cookie: (name) => jar.get(name),
     setCookie: (name, value) => {
       jar.set(name, value);
