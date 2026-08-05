@@ -1,14 +1,16 @@
 import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
 
-import { TimezoneSync } from '@/components/timezone-sync';
-import { scheduleCopy } from '@/components/schedule/copy';
+import { LocaleSwitcher } from '@/components/locale-switcher';
 import { RoomRail } from '@/components/schedule/room-rail';
 import { TimeZoneBanner, WeekNavigation } from '@/components/schedule/week-navigation';
 import { GridSkeleton, ScheduleErrorState, WeekGrid } from '@/components/schedule/week-grid';
+import { TimezoneSync } from '@/components/timezone-sync';
 import { minimumCapacitySchema } from '@/contracts/rooms';
-import { nowUtc, officeWeek, parseIsoWeekKey, weekRange } from '@/domain/time';
+import { nowUtc, officeWeek, parseIsoWeekKey, weekRange, type Locale } from '@/domain/time';
+import { getDictionary, localizedRoomName } from '@/i18n';
 import { requirePageUser } from '@/server/http/require-user';
+import { resolveLocale } from '@/server/locale';
 import { listRooms } from '@/server/services/rooms';
 import { listRoomSchedule } from '@/server/services/schedule';
 import { resolveUserTimeZone } from '@/server/timezone';
@@ -39,11 +41,13 @@ async function scheduleGrid({
   room,
   days,
   userTimeZone,
+  locale,
 }: {
   actor: Awaited<ReturnType<typeof requirePageUser>>;
   room: Awaited<ReturnType<typeof listRooms>>[number];
   days: ReturnType<typeof officeWeek>;
   userTimeZone: string;
+  locale: Locale;
 }): Promise<ReactNode> {
   try {
     const schedule = await listRoomSchedule(actor, room.id, weekRange(days));
@@ -54,10 +58,11 @@ async function scheduleGrid({
         userTimeZone={userTimeZone}
         bookings={schedule.bookings}
         currentUserId={actor.id}
+        locale={locale}
       />
     );
   } catch {
-    return <ScheduleErrorState />;
+    return <ScheduleErrorState locale={locale} />;
   }
 }
 
@@ -66,6 +71,8 @@ export default async function RoomPage({ params, searchParams }: RoomPageProps) 
   const { roomId } = await params;
   const query = await searchParams;
   const timeZone = await resolveUserTimeZone(query.tz);
+  const locale = await resolveLocale();
+  const dict = getDictionary(locale);
   const allRooms = await listRooms(actor);
   const activeRoom = allRooms.find((room) => room.id === roomId);
   if (activeRoom === undefined) notFound();
@@ -88,35 +95,38 @@ export default async function RoomPage({ params, searchParams }: RoomPageProps) 
           minCapacity={minCapacity}
           weekQuery={typeof query.week === 'string' ? query.week : undefined}
           tzQuery={typeof query.tz === 'string' ? query.tz : undefined}
+          locale={locale}
         />
         <div className="schedule-main">
           <header className="schedule-heading">
             <div>
               <div className="schedule-heading__title">
-                <h1>{activeRoom.nameEn}</h1>
+                <h1>{localizedRoomName(activeRoom, locale)}</h1>
                 <span className="tabular">
-                  {scheduleCopy.roomMeta(activeRoom.floor, activeRoom.capacity)}
+                  {dict.schedule.roomMeta(activeRoom.floor, activeRoom.capacity)}
                 </span>
               </div>
-              <TimeZoneBanner days={days} userTimeZone={timeZone} />
+              <TimeZoneBanner days={days} userTimeZone={timeZone} locale={locale} />
             </div>
             <div className="schedule-heading__actions">
+              <LocaleSwitcher locale={locale} />
               <a className="text-button" href="/my-bookings">
-                {scheduleCopy.myBookings}
+                {dict.schedule.myBookings}
               </a>
               <WeekNavigation
                 roomId={activeRoom.id}
                 days={days}
                 tzQuery={typeof query.tz === 'string' ? query.tz : undefined}
                 minCapacity={minCapacity}
+                locale={locale}
               />
             </div>
           </header>
 
           {timeZone === null ? (
-            <GridSkeleton />
+            <GridSkeleton locale={locale} />
           ) : (
-            await scheduleGrid({ actor, room: activeRoom, days, userTimeZone: timeZone })
+            await scheduleGrid({ actor, room: activeRoom, days, userTimeZone: timeZone, locale })
           )}
         </div>
       </section>

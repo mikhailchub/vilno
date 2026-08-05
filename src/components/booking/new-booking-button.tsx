@@ -1,6 +1,5 @@
 'use client';
 
-import { bookingCopy } from './copy';
 import { useComposer } from './create-booking';
 
 /**
@@ -16,9 +15,11 @@ import { useComposer } from './create-booking';
 export function NewBookingButton({
   className,
   hasFreeSlot,
+  label,
 }: {
   className: string;
   hasFreeSlot: boolean;
+  label: string;
 }) {
   const composer = useComposer();
 
@@ -29,7 +30,7 @@ export function NewBookingButton({
       onClick={() => composer?.openFirstFree()}
       disabled={!hasFreeSlot}
     >
-      {hasFreeSlot ? bookingCopy.newBooking : bookingCopy.weekFullyBooked}
+      {label}
     </button>
   );
 }

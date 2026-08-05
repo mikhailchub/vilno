@@ -1,12 +1,15 @@
 import type { ReactNode } from 'react';
 
-import { myBookingsCopy } from '@/components/my-bookings/copy';
+import { LocaleSwitcher } from '@/components/locale-switcher';
 import { MyBookingsPanel } from '@/components/my-bookings/panel';
 import { MyBookingsErrorState, RowsSkeleton } from '@/components/my-bookings/states';
 import { TimezoneSync } from '@/components/timezone-sync';
 import { MY_BOOKINGS_PAGE_SIZE_DEFAULT } from '@/contracts/limits';
 import { MY_BOOKINGS_SCOPES, type MyBookingsScope } from '@/contracts/my-bookings';
+import type { Locale } from '@/domain/time';
+import { getDictionary } from '@/i18n';
 import { requirePageUser } from '@/server/http/require-user';
+import { resolveLocale } from '@/server/locale';
 import { listMyBookings } from '@/server/services/bookings';
 import { resolveUserTimeZone } from '@/server/timezone';
 
@@ -29,10 +32,12 @@ async function myBookingsList({
   actor,
   scope,
   userTimeZone,
+  locale,
 }: {
   actor: Actor;
   scope: MyBookingsScope;
   userTimeZone: string;
+  locale: Locale;
 }): Promise<ReactNode> {
   try {
     const page = await listMyBookings(actor, { scope, limit: MY_BOOKINGS_PAGE_SIZE_DEFAULT });
@@ -43,16 +48,18 @@ async function myBookingsList({
         initialItems={page.items.map((item) => ({
           id: item.id,
           roomId: item.roomId,
-          roomName: item.roomName,
+          roomNameEn: item.roomNameEn,
+          roomNameUk: item.roomNameUk,
           title: item.title,
           startAt: item.startAt.toISOString(),
           endAt: item.endAt.toISOString(),
         }))}
         initialCursor={page.nextCursor}
+        locale={locale}
       />
     );
   } catch {
-    return <MyBookingsErrorState />;
+    return <MyBookingsErrorState locale={locale} />;
   }
 }
 
@@ -61,6 +68,8 @@ export default async function MyBookingsPage({ searchParams }: MyBookingsPagePro
   const query = await searchParams;
   const scope = parseScope(query.tab);
   const timeZone = await resolveUserTimeZone(query.tz);
+  const locale = await resolveLocale();
+  const dict = getDictionary(locale);
 
   return (
     <main className="my-bookings-page" key={timeZone ?? 'timezone-bootstrap'}>
@@ -68,15 +77,18 @@ export default async function MyBookingsPage({ searchParams }: MyBookingsPagePro
 
       <header className="my-bookings-heading">
         <div>
-          <p className="eyebrow">{myBookingsCopy.eyebrow}</p>
-          <h1>{myBookingsCopy.title}</h1>
+          <p className="eyebrow">{dict.myBookings.eyebrow}</p>
+          <h1>{dict.myBookings.title}</h1>
         </div>
-        <a className="ghost-button" href="/dashboard">
-          {myBookingsCopy.backToSchedule}
-        </a>
+        <div className="my-bookings-heading__actions">
+          <LocaleSwitcher locale={locale} />
+          <a className="ghost-button" href="/dashboard">
+            {dict.myBookings.backToSchedule}
+          </a>
+        </div>
       </header>
 
-      <nav className="my-bookings-tabs" aria-label={myBookingsCopy.tabsLabel}>
+      <nav className="my-bookings-tabs" aria-label={dict.myBookings.tabsLabel}>
         {MY_BOOKINGS_SCOPES.map((candidate) => (
           <a
             key={candidate}
@@ -84,15 +96,15 @@ export default async function MyBookingsPage({ searchParams }: MyBookingsPagePro
             href={`/my-bookings?tab=${candidate}`}
             aria-current={candidate === scope ? 'page' : undefined}
           >
-            {myBookingsCopy.tabLabel(candidate)}
+            {dict.myBookings.tabLabel(candidate)}
           </a>
         ))}
       </nav>
 
       {timeZone === null ? (
-        <RowsSkeleton />
+        <RowsSkeleton locale={locale} />
       ) : (
-        await myBookingsList({ actor, scope, userTimeZone: timeZone })
+        await myBookingsList({ actor, scope, userTimeZone: timeZone, locale })
       )}
     </main>
   );

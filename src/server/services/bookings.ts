@@ -193,7 +193,8 @@ export async function listMyBookings(
     .select({
       id: bookings.id,
       roomId: bookings.roomId,
-      roomName: rooms.nameEn,
+      roomNameEn: rooms.nameEn,
+      roomNameUk: rooms.nameUk,
       title: bookings.title,
       startAt: bookings.startAt,
       endAt: bookings.endAt,

@@ -3,9 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useTransition } from 'react';
 
-import { scheduleCopy } from './copy';
-
-export function ScheduleRetry() {
+export function ScheduleRetry({ label }: { label: string }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
 
@@ -16,7 +14,7 @@ export function ScheduleRetry() {
       disabled={pending}
       onClick={() => startTransition(() => router.refresh())}
     >
-      {pending ? `${scheduleCopy.tryAgain}…` : scheduleCopy.tryAgain}
+      {pending ? `${label}…` : label}
     </button>
   );
 }

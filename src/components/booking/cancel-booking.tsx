@@ -3,8 +3,8 @@
 import { useEffect, useId, useRef, type KeyboardEvent } from 'react';
 
 import { errorEnvelopeSchema, type ErrorCode } from '@/contracts/error-codes';
-
-import { bookingCopy } from './copy';
+import type { Locale } from '@/domain/time';
+import { getDictionary } from '@/i18n';
 
 /** Everything the dialog needs to show, resolved by the caller before it opens (§6.1). */
 export interface CancelTarget {
@@ -47,15 +47,18 @@ export function CancelBookingDialog({
   target,
   pending,
   error,
+  locale,
   onConfirm,
   onClose,
 }: {
   target: CancelTarget;
   pending: boolean;
   error: string | null;
+  locale: Locale;
   onConfirm: () => void;
   onClose: () => void;
 }) {
+  const dict = getDictionary(locale).booking;
   const headingId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
   const cancelButtonRef = useRef<HTMLButtonElement>(null);
@@ -92,35 +95,35 @@ export function CancelBookingDialog({
         aria-labelledby={headingId}
         ref={dialogRef}
       >
-        <h2 id={headingId}>{bookingCopy.cancelDialogTitle}</h2>
+        <h2 id={headingId}>{dict.cancelDialogTitle}</h2>
         <p className="dialog__room">
-          {bookingCopy.room}: <strong>{target.roomName}</strong>
+          {dict.room}: <strong>{target.roomName}</strong>
         </p>
 
         <dl className="cancel-details">
           <div>
-            <dt>{bookingCopy.title}</dt>
+            <dt>{dict.title}</dt>
             <dd>{target.title}</dd>
           </div>
           <div>
-            <dt>{bookingCopy.day}</dt>
+            <dt>{dict.day}</dt>
             <dd>{target.dayLabel}</dd>
           </div>
           <div>
-            <dt>{bookingCopy.yourTime}</dt>
+            <dt>{dict.yourTime}</dt>
             <dd className="tabular">
               {target.userStart}–{target.userEnd} ({target.userTimeZone})
             </dd>
           </div>
           <div>
-            <dt>{bookingCopy.officeTime}</dt>
+            <dt>{dict.officeTime}</dt>
             <dd className="tabular">
               {target.officeStart}–{target.officeEnd}
             </dd>
           </div>
         </dl>
 
-        <p className="cancel-warning">{bookingCopy.cancelWarning}</p>
+        <p className="cancel-warning">{dict.cancelWarning}</p>
 
         {error === null ? null : (
           <p className="form-error" role="alert">
@@ -130,7 +133,7 @@ export function CancelBookingDialog({
 
         <div className="dialog-actions">
           <button className="ghost-button" type="button" onClick={onClose} disabled={pending}>
-            {bookingCopy.keepBooking}
+            {dict.keepBooking}
           </button>
           <button
             className="danger-button"
@@ -139,7 +142,7 @@ export function CancelBookingDialog({
             disabled={pending}
             ref={cancelButtonRef}
           >
-            {pending ? bookingCopy.cancelling : bookingCopy.cancelBooking}
+            {pending ? dict.cancelling : dict.cancelBooking}
           </button>
         </div>
       </div>

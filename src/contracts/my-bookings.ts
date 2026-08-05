@@ -61,7 +61,8 @@ export const myBookingsPageSchema = z.object({
     z.object({
       id: z.uuid(),
       roomId: z.uuid(),
-      roomName: z.string(),
+      roomNameEn: z.string(),
+      roomNameUk: z.string(),
       title: z.string(),
       startAt: z.string(),
       endAt: z.string(),
@@ -77,7 +78,8 @@ export type MyBookingSummaryWire = MyBookingsWirePage['items'][number];
 export interface MyBookingSummary {
   readonly id: string;
   readonly roomId: string;
-  readonly roomName: string;
+  readonly roomNameEn: string;
+  readonly roomNameUk: string;
   readonly title: string;
   readonly startAt: Date;
   readonly endAt: Date;

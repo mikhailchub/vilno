@@ -1,13 +1,17 @@
 import Link from 'next/link';
 
 import { AuthForm } from '@/components/auth-form';
+import { getDictionary } from '@/i18n';
+import { resolveLocale } from '@/server/locale';
 
-export default function RegisterPage() {
+export default async function RegisterPage() {
+  const locale = await resolveLocale();
+  const dict = getDictionary(locale);
   return (
     <>
-      <AuthForm mode="register" />
+      <AuthForm mode="register" locale={locale} />
       <p className="auth-switch">
-        Already have an account? <Link href="/login">Sign in</Link>
+        {dict.auth.alreadyHaveAccount} <Link href="/login">{dict.auth.signInLink}</Link>
       </p>
     </>
   );

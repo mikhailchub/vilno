@@ -9,16 +9,17 @@ import {
   WORK_START_MIN,
   weekHasOffsetSplit,
   zoneOffsetLabel,
+  type Locale,
   type OfficeDate,
 } from '@/domain/time';
-
-import { scheduleCopy } from './copy';
+import { getDictionary } from '@/i18n';
 
 type WeekNavigationProps = {
   roomId: string;
   days: readonly OfficeDate[];
   tzQuery?: string;
   minCapacity?: number;
+  locale: Locale;
 };
 
 function roomWeekHref(
@@ -34,33 +35,40 @@ function roomWeekHref(
   return `/rooms/${roomId}${encoded.length > 0 ? `?${encoded}` : ''}`;
 }
 
-export function WeekNavigation({ roomId, days, tzQuery, minCapacity }: WeekNavigationProps) {
+export function WeekNavigation({
+  roomId,
+  days,
+  tzQuery,
+  minCapacity,
+  locale,
+}: WeekNavigationProps) {
+  const dict = getDictionary(locale);
   const first = days[0];
   const last = days.at(-1);
   if (first === undefined || last === undefined) return null;
 
   const week = isoWeekKey(first);
   const todayWeek = isoWeekKey(officeDateOf(nowUtc()));
-  const range = formatWeekRange(weekStartInstant(first), weekStartInstant(last), OFFICE_TZ, 'en');
+  const range = formatWeekRange(weekStartInstant(first), weekStartInstant(last), OFFICE_TZ, locale);
   const baseQuery = { tzQuery, minCapacity };
 
   return (
     <div className="week-controls">
-      <nav className="week-navigation" aria-label={scheduleCopy.calendarNavigation}>
+      <nav className="week-navigation" aria-label={dict.schedule.calendarNavigation}>
         <a
           className="icon-button"
           href={roomWeekHref(roomId, isoWeekKey(addOfficeDays(first, -7)), baseQuery)}
-          aria-label={scheduleCopy.previousWeek}
+          aria-label={dict.schedule.previousWeek}
         >
           ‹
         </a>
         <span className="week-navigation__label tabular">
-          {scheduleCopy.weekLabel(week.slice(5), range)}
+          {dict.schedule.weekLabel(week.slice(5), range)}
         </span>
         <a
           className="icon-button"
           href={roomWeekHref(roomId, isoWeekKey(addOfficeDays(first, 7)), baseQuery)}
-          aria-label={scheduleCopy.nextWeek}
+          aria-label={dict.schedule.nextWeek}
         >
           ›
         </a>
@@ -69,7 +77,7 @@ export function WeekNavigation({ roomId, days, tzQuery, minCapacity }: WeekNavig
           href={roomWeekHref(roomId, null, baseQuery)}
           aria-current={week === todayWeek ? 'date' : undefined}
         >
-          {scheduleCopy.thisWeek}
+          {dict.schedule.thisWeek}
         </a>
       </nav>
     </div>
@@ -83,14 +91,17 @@ function weekStartInstant(date: OfficeDate): Date {
 export function TimeZoneBanner({
   days,
   userTimeZone,
+  locale,
 }: {
   days: readonly OfficeDate[];
   userTimeZone: string | null;
+  locale: Locale;
 }) {
+  const dict = getDictionary(locale);
   if (userTimeZone === null) {
     return (
       <p className="timezone-banner timezone-banner--pending" data-timezone-state="bootstrap">
-        {scheduleCopy.detectingTimeZone}
+        {dict.schedule.detectingTimeZone}
       </p>
     );
   }
@@ -101,16 +112,16 @@ export function TimeZoneBanner({
   const split = weekHasOffsetSplit(days, userTimeZone);
   return (
     <p className="timezone-banner" data-timezone-state="resolved">
-      {scheduleCopy.timesIn}{' '}
+      {dict.schedule.timesIn}{' '}
       <strong className="tabular">
         {userTimeZone} ({zoneOffsetLabel(instant, userTimeZone)})
       </strong>{' '}
-      · {scheduleCopy.officeHours}{' '}
+      · {dict.schedule.officeHours}{' '}
       <strong className="tabular">
         {OFFICE_TZ} ({zoneOffsetLabel(instant, OFFICE_TZ)})
       </strong>
       {split ? (
-        <span className="timezone-banner__warning"> {scheduleCopy.offsetChanges}</span>
+        <span className="timezone-banner__warning"> {dict.schedule.offsetChanges}</span>
       ) : null}
     </p>
   );

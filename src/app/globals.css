@@ -196,9 +196,16 @@ body {
   box-shadow: var(--shadow-float);
 }
 
+.auth-card__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s4);
+  margin-bottom: var(--s7);
+}
+
 .wordmark {
   display: inline-block;
-  margin-bottom: var(--s7);
   color: var(--color-ink);
   font-size: var(--text-20);
   text-decoration: none;
@@ -272,6 +279,46 @@ body {
 button,
 select {
   font: inherit;
+}
+
+.locale-switcher {
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-1);
+  background: var(--color-surface);
+}
+
+.locale-switcher__option {
+  padding: 5px var(--s3);
+  border: 0;
+  border-radius: 4px;
+  color: var(--color-muted);
+  background: transparent;
+  font-size: var(--text-12);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.locale-switcher__option:hover:not(:disabled) {
+  color: var(--color-ink);
+}
+
+.locale-switcher__option--active {
+  color: var(--color-accent-strong);
+  background: var(--color-accent-soft);
+}
+
+.locale-switcher__option:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+
+.locale-switcher-dock {
+  position: fixed;
+  top: var(--s5);
+  right: var(--s5);
+  z-index: 10;
 }
 
 .icon-button,
@@ -1228,6 +1275,12 @@ html[data-room-rail='collapsed'] .room-rail:not(.room-rail--filter-active) .capa
   font-size: var(--text-28);
   font-weight: 600;
   letter-spacing: -0.02em;
+}
+
+.my-bookings-heading__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--s4);
 }
 
 .my-bookings-tabs {

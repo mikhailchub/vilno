@@ -3,34 +3,23 @@
 import { useState, type FormEvent } from 'react';
 
 import { errorEnvelopeSchema } from '@/contracts/error-codes';
+import type { Locale } from '@/domain/time';
+import { getDictionary } from '@/i18n';
 
 type AuthMode = 'login' | 'register';
 
 type AuthFormProps = {
   mode: AuthMode;
+  locale: Locale;
   nextPath?: string;
 };
 
-const COPY = {
-  login: {
-    eyebrow: 'Welcome back',
-    title: 'Sign in to Vilno',
-    submit: 'Sign in',
-    pending: 'Signing in…',
-  },
-  register: {
-    eyebrow: 'Make space for good work',
-    title: 'Create your account',
-    submit: 'Create account',
-    pending: 'Creating account…',
-  },
-} as const;
-
-export function AuthForm({ mode, nextPath = '/dashboard' }: AuthFormProps) {
+export function AuthForm({ mode, locale, nextPath = '/dashboard' }: AuthFormProps) {
+  const dict = getDictionary(locale);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [pending, setPending] = useState(false);
-  const copy = COPY[mode];
+  const copy = dict.auth[mode];
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -55,17 +44,17 @@ export function AuthForm({ mode, nextPath = '/dashboard' }: AuthFormProps) {
       if (!response.ok) {
         const parsed = errorEnvelopeSchema.safeParse(await response.json());
         if (!parsed.success) {
-          setError('Something went wrong. Please try again.');
+          setError(dict.auth.genericError);
           return;
         }
-        setError(parsed.data.error.message);
+        setError(dict.errors[parsed.data.error.code]);
         setFieldErrors(parsed.data.error.fieldErrors ?? {});
         return;
       }
 
       window.location.assign(nextPath);
     } catch {
-      setError('Vilno could not be reached. Please try again.');
+      setError(dict.auth.unreachable);
     } finally {
       setPending(false);
     }
@@ -78,7 +67,7 @@ export function AuthForm({ mode, nextPath = '/dashboard' }: AuthFormProps) {
 
       {mode === 'register' ? (
         <label>
-          Name
+          {dict.auth.name}
           <input
             name="name"
             type="text"
@@ -97,7 +86,7 @@ export function AuthForm({ mode, nextPath = '/dashboard' }: AuthFormProps) {
       ) : null}
 
       <label>
-        Email
+        {dict.auth.email}
         <input
           name="email"
           type="email"
@@ -113,7 +102,7 @@ export function AuthForm({ mode, nextPath = '/dashboard' }: AuthFormProps) {
       </label>
 
       <label>
-        Password
+        {dict.auth.password}
         <input
           name="password"
           type="password"

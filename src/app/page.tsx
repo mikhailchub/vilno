@@ -1,16 +1,25 @@
 import Link from 'next/link';
 
-export default function HomePage() {
+import { LocaleSwitcher } from '@/components/locale-switcher';
+import { getDictionary } from '@/i18n';
+import { resolveLocale } from '@/server/locale';
+
+export default async function HomePage() {
+  const locale = await resolveLocale();
+  const dict = getDictionary(locale);
   return (
     <main className="home-shell">
-      <p className="eyebrow">Meeting rooms, without the meeting-room drama</p>
+      <div className="locale-switcher-dock">
+        <LocaleSwitcher locale={locale} />
+      </div>
+      <p className="eyebrow">{dict.home.eyebrow}</p>
       <h1>Vilno</h1>
-      <p>Book a place for the conversation that needs one.</p>
+      <p>{dict.home.tagline}</p>
       <div className="home-actions">
         <Link className="primary-link" href="/register">
-          Create account
+          {dict.home.createAccount}
         </Link>
-        <Link href="/login">Sign in</Link>
+        <Link href="/login">{dict.home.signIn}</Link>
       </div>
     </main>
   );

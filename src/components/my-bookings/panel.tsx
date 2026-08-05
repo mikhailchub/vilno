@@ -7,7 +7,6 @@ import {
   requestCancelBooking,
   type CancelTarget,
 } from '@/components/booking/cancel-booking';
-import { bookingCopy } from '@/components/booking/copy';
 import { ToastViewport, useToasts } from '@/components/ui/toast';
 import { MY_BOOKINGS_PAGE_SIZE_DEFAULT } from '@/contracts/limits';
 import {
@@ -15,9 +14,15 @@ import {
   type MyBookingsScope,
   type MyBookingSummaryWire,
 } from '@/contracts/my-bookings';
-import { formatInZone, isoWeekKey, officeDateOf, OFFICE_TZ, parseIsoInstant } from '@/domain/time';
-
-import { myBookingsCopy } from './copy';
+import {
+  formatInZone,
+  isoWeekKey,
+  officeDateOf,
+  OFFICE_TZ,
+  parseIsoInstant,
+  type Locale,
+} from '@/domain/time';
+import { getDictionary, localizedRoomName } from '@/i18n';
 
 interface Row {
   readonly id: string;
@@ -35,19 +40,20 @@ interface Row {
  * the initial page (handed down from the server) and every "load more" page fetched in the
  * browser, so it stays a pure function rather than something computed twice in two places.
  */
-function toRow(item: MyBookingSummaryWire, userTimeZone: string): Row | null {
+function toRow(item: MyBookingSummaryWire, userTimeZone: string, locale: Locale): Row | null {
   const start = parseIsoInstant(item.startAt);
   const end = parseIsoInstant(item.endAt);
   if (start === null || end === null) return null;
 
-  const dayLabel = `${formatInZone(start, OFFICE_TZ, 'en', 'weekday')} ${formatInZone(start, OFFICE_TZ, 'en', 'numericDate')}`;
-  const userStart = formatInZone(start, userTimeZone, 'en', 'time');
-  const userEnd = formatInZone(end, userTimeZone, 'en', 'time');
+  const dayLabel = `${formatInZone(start, OFFICE_TZ, locale, 'weekday')} ${formatInZone(start, OFFICE_TZ, locale, 'numericDate')}`;
+  const userStart = formatInZone(start, userTimeZone, locale, 'time');
+  const userEnd = formatInZone(end, userTimeZone, locale, 'time');
+  const roomName = localizedRoomName({ nameEn: item.roomNameEn, nameUk: item.roomNameUk }, locale);
 
   return {
     id: item.id,
     roomId: item.roomId,
-    roomName: item.roomName,
+    roomName,
     title: item.title,
     dayLabel,
     weekKey: isoWeekKey(officeDateOf(start)),
@@ -55,13 +61,13 @@ function toRow(item: MyBookingSummaryWire, userTimeZone: string): Row | null {
     cancelTarget: {
       id: item.id,
       title: item.title,
-      roomName: item.roomName,
+      roomName,
       dayLabel,
       userStart,
       userEnd,
       userTimeZone,
-      officeStart: formatInZone(start, OFFICE_TZ, 'en', 'time'),
-      officeEnd: formatInZone(end, OFFICE_TZ, 'en', 'time'),
+      officeStart: formatInZone(start, OFFICE_TZ, locale, 'time'),
+      officeEnd: formatInZone(end, OFFICE_TZ, locale, 'time'),
     },
   };
 }
@@ -71,12 +77,15 @@ export function MyBookingsPanel({
   userTimeZone,
   initialItems,
   initialCursor,
+  locale,
 }: {
   scope: MyBookingsScope;
   userTimeZone: string;
   initialItems: readonly MyBookingSummaryWire[];
   initialCursor: string | null;
+  locale: Locale;
 }) {
+  const dict = getDictionary(locale);
   const { toasts, push, dismiss } = useToasts();
   const [items, setItems] = useState(initialItems);
   const [cursor, setCursor] = useState(initialCursor);
@@ -87,8 +96,11 @@ export function MyBookingsPanel({
   const [cancelError, setCancelError] = useState<string | null>(null);
 
   const rows = useMemo(
-    () => items.map((item) => toRow(item, userTimeZone)).filter((row): row is Row => row !== null),
-    [items, userTimeZone],
+    () =>
+      items
+        .map((item) => toRow(item, userTimeZone, locale))
+        .filter((row): row is Row => row !== null),
+    [items, userTimeZone, locale],
   );
 
   const loadMore = useCallback(async () => {
@@ -135,28 +147,28 @@ export function MyBookingsPanel({
     setCancelPending(false);
 
     if (outcome.ok) {
-      push('success', bookingCopy.cancelled(cancelTarget.title));
+      push('success', dict.booking.cancelled(cancelTarget.title));
       setItems((current) => current.filter((item) => item.id !== cancelTarget.id));
       setCancelTarget(null);
       return;
     }
 
-    setCancelError(bookingCopy.errorFor(outcome.code));
+    setCancelError(dict.errors[outcome.code]);
     // Already gone, or no longer ours: either way this row no longer belongs in the list.
     if (outcome.code === 'BOOKING_NOT_FOUND' || outcome.code === 'FORBIDDEN') {
       setItems((current) => current.filter((item) => item.id !== cancelTarget.id));
     }
-  }, [cancelTarget, push]);
+  }, [cancelTarget, push, dict]);
 
   return (
     <>
       {rows.length === 0 ? (
         <div className="my-bookings-message">
-          <h2>{myBookingsCopy.empty(scope)}</h2>
-          <p>{myBookingsCopy.emptyDetail(scope)}</p>
+          <h2>{dict.myBookings.empty(scope)}</h2>
+          <p>{dict.myBookings.emptyDetail(scope)}</p>
           {scope === 'upcoming' ? (
             <a className="empty-state-link" href="/dashboard">
-              {myBookingsCopy.goToSchedule}
+              {dict.myBookings.goToSchedule}
             </a>
           ) : null}
         </div>
@@ -168,7 +180,7 @@ export function MyBookingsPanel({
                 <a
                   className="my-booking-row__link"
                   href={`/rooms/${row.roomId}?week=${row.weekKey}`}
-                  aria-label={myBookingsCopy.rowLabel(
+                  aria-label={dict.myBookings.rowLabel(
                     row.title,
                     row.roomName,
                     row.dayLabel,
@@ -186,7 +198,7 @@ export function MyBookingsPanel({
                     type="button"
                     onClick={() => openCancel(row.cancelTarget)}
                   >
-                    {myBookingsCopy.cancel}
+                    {dict.myBookings.cancel}
                   </button>
                 ) : null}
               </li>
@@ -201,11 +213,11 @@ export function MyBookingsPanel({
                 onClick={() => void loadMore()}
                 disabled={loadingMore}
               >
-                {loadingMore ? myBookingsCopy.loadingMore : myBookingsCopy.loadMore}
+                {loadingMore ? dict.myBookings.loadingMore : dict.myBookings.loadMore}
               </button>
               {loadMoreFailed ? (
                 <p className="form-error" role="alert">
-                  {myBookingsCopy.loadMoreFailed}
+                  {dict.myBookings.loadMoreFailed}
                 </p>
               ) : null}
             </div>
@@ -218,11 +230,12 @@ export function MyBookingsPanel({
           target={cancelTarget}
           pending={cancelPending}
           error={cancelError}
+          locale={locale}
           onConfirm={() => void confirmCancel()}
           onClose={closeCancel}
         />
       )}
-      <ToastViewport toasts={toasts} onDismiss={dismiss} dismissLabel={bookingCopy.dismiss} />
+      <ToastViewport toasts={toasts} onDismiss={dismiss} dismissLabel={dict.booking.dismiss} />
     </>
   );
 }

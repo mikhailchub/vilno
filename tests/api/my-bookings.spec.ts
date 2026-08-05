@@ -23,7 +23,8 @@ const SEEDED_PAST_COUNT = 15;
 interface MyBookingSummary {
   readonly id: string;
   readonly roomId: string;
-  readonly roomName: string;
+  readonly roomNameEn: string;
+  readonly roomNameUk: string;
   readonly title: string;
   readonly startAt: string;
   readonly endAt: string;

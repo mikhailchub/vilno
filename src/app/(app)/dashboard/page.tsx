@@ -1,7 +1,8 @@
 import { redirect } from 'next/navigation';
 
-import { scheduleCopy } from '@/components/schedule/copy';
+import { getDictionary } from '@/i18n';
 import { requirePageUser } from '@/server/http/require-user';
+import { resolveLocale } from '@/server/locale';
 import { listRooms } from '@/server/services/rooms';
 
 export const dynamic = 'force-dynamic';
@@ -21,10 +22,11 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
     redirect(`/rooms/${firstRoom.id}${query}`);
   }
 
+  const dict = getDictionary(await resolveLocale());
   return (
     <main className="dashboard-shell">
-      <p className="eyebrow">{scheduleCopy.roomsUnavailable}</p>
-      <h1>{scheduleCopy.noConfiguredRooms}</h1>
+      <p className="eyebrow">{dict.schedule.roomsUnavailable}</p>
+      <h1>{dict.schedule.noConfiguredRooms}</h1>
     </main>
   );
 }

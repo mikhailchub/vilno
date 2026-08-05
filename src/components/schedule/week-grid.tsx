@@ -1,6 +1,5 @@
 import { BookingCardButton } from '@/components/booking/booking-card-button';
 import type { CancelTarget } from '@/components/booking/cancel-booking';
-import { bookingCopy } from '@/components/booking/copy';
 import { BookingComposer } from '@/components/booking/create-booking';
 import { NewBookingButton } from '@/components/booking/new-booking-button';
 import { SlotButton } from '@/components/booking/slot-button';
@@ -16,11 +15,12 @@ import {
   officeDateOf,
   OFFICE_TZ,
   SLOT_MIN,
+  type Locale,
   type OfficeDate,
   type WeekGridColumn,
 } from '@/domain/time';
+import { getDictionary, localizedRoomName } from '@/i18n';
 
-import { scheduleCopy } from './copy';
 import { ScheduleRetry } from './schedule-retry';
 
 type WeekGridProps = {
@@ -29,10 +29,11 @@ type WeekGridProps = {
   userTimeZone: string;
   bookings: readonly ScheduleBooking[];
   currentUserId: string;
+  locale: Locale;
 };
 
 type GridSkeletonProps = {
-  label?: string;
+  locale: Locale;
 };
 
 const SKELETON_DAYS = Array.from({ length: 7 }, (_, index) => index);
@@ -55,6 +56,7 @@ function BookingCard({
   dayLabel,
   currentUserId,
   now,
+  locale,
 }: {
   booking: ScheduleBooking;
   slot: number;
@@ -64,9 +66,11 @@ function BookingCard({
   dayLabel: string;
   currentUserId: string;
   now: Date;
+  locale: Locale;
 }) {
-  const start = formatInZone(booking.startAt, userTimeZone, 'en', 'time');
-  const end = formatInZone(booking.endAt, userTimeZone, 'en', 'time');
+  const dict = getDictionary(locale);
+  const start = formatInZone(booking.startAt, userTimeZone, locale, 'time');
+  const end = formatInZone(booking.endAt, userTimeZone, locale, 'time');
   const className = `booking-card booking-card--span-${Math.min(span, 3)}`;
   const style = { gridRow: `${slot + 1} / span ${span}` };
   const content = (
@@ -84,7 +88,7 @@ function BookingCard({
   // that puts it in the "upcoming" section of /my-bookings decides the button here.
   const cancelable = booking.userId === currentUserId && booking.endAt.getTime() > now.getTime();
   if (!cancelable) {
-    const label = scheduleCopy.bookingLabel(booking.title, booking.authorName, start, end);
+    const label = dict.schedule.bookingLabel(booking.title, booking.authorName, start, end);
     return (
       <article className={className} style={style} aria-label={label} title={label}>
         {content}
@@ -100,15 +104,15 @@ function BookingCard({
     userStart: start,
     userEnd: end,
     userTimeZone,
-    officeStart: formatInZone(booking.startAt, OFFICE_TZ, 'en', 'time'),
-    officeEnd: formatInZone(booking.endAt, OFFICE_TZ, 'en', 'time'),
+    officeStart: formatInZone(booking.startAt, OFFICE_TZ, locale, 'time'),
+    officeEnd: formatInZone(booking.endAt, OFFICE_TZ, locale, 'time'),
   };
 
   return (
     <BookingCardButton
       className={`${className} booking-card--mine`}
       style={style}
-      label={scheduleCopy.cancelableBookingLabel(booking.title, start, end)}
+      label={dict.schedule.cancelableBookingLabel(booking.title, start, end)}
       target={target}
     >
       {content}
@@ -127,6 +131,7 @@ function DayColumn({
   now,
   weekend,
   today,
+  locale,
 }: {
   column: WeekGridColumn;
   day: DayOption;
@@ -138,7 +143,9 @@ function DayColumn({
   now: Date;
   weekend: boolean;
   today: boolean;
+  locale: Locale;
 }) {
+  const dict = getDictionary(locale);
   return (
     <div
       className={`schedule-day${weekend ? ' schedule-day--weekend' : ''}${today ? ' schedule-day--today' : ''}${column.cells[0]?.userDateShift !== 0 ? ' schedule-day--shifted' : ''}`}
@@ -149,7 +156,7 @@ function DayColumn({
           cell.userDateShift === 0 ? null : (
             <span
               className="date-shift"
-              aria-label={scheduleCopy.shiftedDayLabel(cell.userDateShift)}
+              aria-label={dict.schedule.shiftedDayLabel(cell.userDateShift)}
             >
               {cell.userDateShift > 0 ? '+1' : '−1'}
             </span>
@@ -161,7 +168,7 @@ function DayColumn({
           <SlotButton
             day={dayIndex}
             slot={cell.slotIndex}
-            label={bookingCopy.bookSlot(day.label, slot.startLabel, slot.endLabel)}
+            label={dict.booking.bookSlot(day.label, slot.startLabel, slot.endLabel)}
             key={cell.slotIndex}
           >
             {shift}
@@ -188,6 +195,7 @@ function DayColumn({
             dayLabel={day.label}
             currentUserId={currentUserId}
             now={now}
+            locale={locale}
             key={booking.id}
           />
         );
@@ -196,7 +204,8 @@ function DayColumn({
   );
 }
 
-export function GridSkeleton({ label = scheduleCopy.preparingSchedule }: GridSkeletonProps) {
+export function GridSkeleton({ locale }: GridSkeletonProps) {
+  const label = getDictionary(locale).schedule.preparingSchedule;
   return (
     <div
       className="schedule-grid schedule-grid--skeleton"
@@ -233,13 +242,14 @@ export function GridSkeleton({ label = scheduleCopy.preparingSchedule }: GridSke
   );
 }
 
-export function ScheduleErrorState() {
+export function ScheduleErrorState({ locale }: { locale: Locale }) {
+  const dict = getDictionary(locale);
   return (
     <div className="schedule-state schedule-state--error" role="alert">
       <div>
-        <h2>{scheduleCopy.scheduleError}</h2>
-        <p>{scheduleCopy.scheduleErrorDetail}</p>
-        <ScheduleRetry />
+        <h2>{dict.schedule.scheduleError}</h2>
+        <p>{dict.schedule.scheduleErrorDetail}</p>
+        <ScheduleRetry label={dict.schedule.tryAgain} />
       </div>
     </div>
   );
@@ -255,6 +265,7 @@ function dayOptions(
   bookings: readonly ScheduleBooking[],
   userTimeZone: string,
   now: Date,
+  locale: Locale,
 ): DayOption[] {
   return grid.columns.map((column) => {
     const first = column.cells[0];
@@ -263,12 +274,12 @@ function dayOptions(
       label:
         first === undefined
           ? column.officeDate
-          : `${formatInZone(first.start, OFFICE_TZ, 'en', 'weekday')} ${formatInZone(first.start, OFFICE_TZ, 'en', 'numericDate')}`,
+          : `${formatInZone(first.start, OFFICE_TZ, locale, 'weekday')} ${formatInZone(first.start, OFFICE_TZ, locale, 'numericDate')}`,
       slots: column.cells.map((cell) => ({
         startAt: cell.start.toISOString(),
         endAt: cell.end.toISOString(),
-        startLabel: formatInZone(cell.start, userTimeZone, 'en', 'time'),
-        endLabel: formatInZone(cell.end, userTimeZone, 'en', 'time'),
+        startLabel: formatInZone(cell.start, userTimeZone, locale, 'time'),
+        endLabel: formatInZone(cell.end, userTimeZone, locale, 'time'),
         free: !bookings.some((booking) =>
           overlaps(cell, { start: booking.startAt, end: booking.endAt }),
         ),
@@ -278,18 +289,27 @@ function dayOptions(
   });
 }
 
-export function WeekGrid({ room, days, userTimeZone, bookings, currentUserId }: WeekGridProps) {
+export function WeekGrid({
+  room,
+  days,
+  userTimeZone,
+  bookings,
+  currentUserId,
+  locale,
+}: WeekGridProps) {
+  const dict = getDictionary(locale);
+  const roomName = localizedRoomName(room, locale);
   const grid = buildWeekGrid({ days, userTz: userTimeZone });
   const now = nowUtc();
   const today = officeDateOf(now);
   const referenceColumn =
     grid.columns.find((column) => column.officeDate === today) ?? grid.columns[0];
   if (referenceColumn === undefined) throw new RangeError('weekly grid needs at least one day');
-  const options = dayOptions(grid, bookings, userTimeZone, now);
+  const options = dayOptions(grid, bookings, userTimeZone, now, locale);
   const hasFreeSlot = options.some((day) => day.slots.some((slot) => slot.free && slot.future));
 
   return (
-    <BookingComposer roomId={room.id} roomName={room.nameEn} days={options}>
+    <BookingComposer roomId={room.id} roomName={roomName} days={options} locale={locale}>
       <div className="schedule-grid" id="schedule-grid" data-testid="schedule-grid">
         <div className="schedule-grid__header">
           <div className="time-head" aria-hidden="true" />
@@ -302,9 +322,9 @@ export function WeekGrid({ room, days, userTimeZone, bookings, currentUserId }: 
                 className={`day-head${index >= 5 ? ' day-head--weekend' : ''}${isToday ? ' day-head--today' : ''}`}
                 key={column.officeDate}
               >
-                <strong>{formatInZone(first.start, OFFICE_TZ, 'en', 'weekday')}</strong>
+                <strong>{formatInZone(first.start, OFFICE_TZ, locale, 'weekday')}</strong>
                 <span className="tabular">
-                  {formatInZone(first.start, OFFICE_TZ, 'en', 'numericDate')}
+                  {formatInZone(first.start, OFFICE_TZ, locale, 'numericDate')}
                 </span>
               </div>
             );
@@ -322,7 +342,7 @@ export function WeekGrid({ room, days, userTimeZone, bookings, currentUserId }: 
                   style={{ gridRow: `${cell.slotIndex + 1} / span 2` }}
                   key={cell.slotIndex}
                 >
-                  {formatInZone(cell.start, userTimeZone, 'en', 'time')}
+                  {formatInZone(cell.start, userTimeZone, locale, 'time')}
                 </time>
               ))}
           </div>
@@ -335,11 +355,12 @@ export function WeekGrid({ room, days, userTimeZone, bookings, currentUserId }: 
                 dayIndex={index}
                 bookings={bookings}
                 userTimeZone={userTimeZone}
-                roomName={room.nameEn}
+                roomName={roomName}
                 currentUserId={currentUserId}
                 now={now}
                 weekend={index >= 5}
                 today={column.officeDate === today}
+                locale={locale}
                 key={column.officeDate}
               />
             );
@@ -348,10 +369,14 @@ export function WeekGrid({ room, days, userTimeZone, bookings, currentUserId }: 
           {bookings.length === 0 ? (
             <div className="schedule-state schedule-state--empty">
               <div>
-                <h2>{scheduleCopy.noBookings}</h2>
-                <p>{scheduleCopy.roomIsFree(room.nameEn)}</p>
-                <p>{scheduleCopy.chooseSlot}</p>
-                <NewBookingButton className="empty-state-link" hasFreeSlot={hasFreeSlot} />
+                <h2>{dict.schedule.noBookings}</h2>
+                <p>{dict.schedule.roomIsFree(roomName)}</p>
+                <p>{dict.schedule.chooseSlot}</p>
+                <NewBookingButton
+                  className="empty-state-link"
+                  hasFreeSlot={hasFreeSlot}
+                  label={hasFreeSlot ? dict.booking.newBooking : dict.booking.weekFullyBooked}
+                />
               </div>
             </div>
           ) : null}

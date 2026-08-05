@@ -4,8 +4,8 @@ import Link from 'next/link';
 import { useLayoutEffect, useState } from 'react';
 
 import type { Room } from '@/contracts/rooms';
-
-import { scheduleCopy } from './copy';
+import type { Locale } from '@/domain/time';
+import { getDictionary, localizedRoomName } from '@/i18n';
 
 const STORAGE_KEY = 'vilno:rooms-rail-collapsed';
 const COLLAPSED_ATTRIBUTE = 'collapsed';
@@ -18,6 +18,7 @@ type RoomRailProps = {
   minCapacity?: number;
   weekQuery?: string;
   tzQuery?: string;
+  locale: Locale;
 };
 
 function roomSearchParams(query: {
@@ -39,7 +40,8 @@ function roomHref(roomId: string, query: RoomRailProps): string {
 }
 
 export function RoomRail(props: RoomRailProps) {
-  const { rooms, totalRooms, activeRoomId, minCapacity, weekQuery, tzQuery } = props;
+  const { rooms, totalRooms, activeRoomId, minCapacity, weekQuery, tzQuery, locale } = props;
+  const dict = getDictionary(locale);
   const [collapsedPreference, setCollapsedPreference] = useState(false);
   const filterActive = minCapacity !== undefined;
   const collapsed = filterActive ? false : collapsedPreference;
@@ -73,17 +75,17 @@ export function RoomRail(props: RoomRailProps) {
   return (
     <aside
       className={`room-rail${collapsed ? ' room-rail--collapsed' : ''}${filterActive ? ' room-rail--filter-active' : ''}`}
-      aria-label={scheduleCopy.rooms}
+      aria-label={dict.schedule.rooms}
     >
       <div className="room-rail__heading">
-        <span className="room-rail__label">{scheduleCopy.rooms}</span>
+        <span className="room-rail__label">{dict.schedule.rooms}</span>
         <button
           className="icon-button room-rail__toggle"
           type="button"
           onClick={toggleCollapsed}
           disabled={filterActive}
-          title={filterActive ? scheduleCopy.collapseBlocked : undefined}
-          aria-label={collapsed ? scheduleCopy.expandRooms : scheduleCopy.collapseRooms}
+          title={filterActive ? dict.schedule.collapseBlocked : undefined}
+          aria-label={collapsed ? dict.schedule.expandRooms : dict.schedule.collapseRooms}
           aria-expanded={!collapsed}
         >
           <span className="room-rail__toggle-expand" aria-hidden="true">
@@ -97,12 +99,12 @@ export function RoomRail(props: RoomRailProps) {
 
       {collapsed ? null : (
         <label className="capacity-filter">
-          <span>{scheduleCopy.seats}</span>
+          <span>{dict.schedule.seats}</span>
           <select
             value={minCapacity?.toString() ?? ''}
             onChange={(event) => setCapacity(event.target.value)}
           >
-            <option value="">{scheduleCopy.allCapacities}</option>
+            <option value="">{dict.schedule.allCapacities}</option>
             {CAPACITY_OPTIONS.map((capacity) => (
               <option key={capacity} value={capacity}>
                 ≥ {capacity}
@@ -112,23 +114,24 @@ export function RoomRail(props: RoomRailProps) {
         </label>
       )}
 
-      <nav className="room-list" aria-label={scheduleCopy.availableRooms}>
+      <nav className="room-list" aria-label={dict.schedule.availableRooms}>
         {rooms.map((room) => {
-          const meta = scheduleCopy.roomMeta(room.floor, room.capacity);
+          const name = localizedRoomName(room, locale);
+          const meta = dict.schedule.roomMeta(room.floor, room.capacity);
           return (
             <Link
               className={`room-link${room.id === activeRoomId ? ' room-link--active' : ''}`}
               href={roomHref(room.id, props)}
               prefetch={false}
               key={room.id}
-              title={`${room.nameEn} · ${meta}`}
-              aria-label={`${room.nameEn}, ${meta}`}
+              title={`${name} · ${meta}`}
+              aria-label={`${name}, ${meta}`}
               aria-current={room.id === activeRoomId ? 'page' : undefined}
             >
               <span className="room-link__initial" aria-hidden="true">
-                {room.nameEn.slice(0, 1)}
+                {name.slice(0, 1)}
               </span>
-              <span className="room-link__name">{room.nameEn}</span>
+              <span className="room-link__name">{name}</span>
               <span className="room-link__meta tabular">
                 {room.floor} · {room.capacity}
               </span>
@@ -141,13 +144,13 @@ export function RoomRail(props: RoomRailProps) {
         <div className="room-filter-summary">
           {rooms.length === 0 ? (
             <>
-              <p>{scheduleCopy.noFilteredRooms(minCapacity)}</p>
+              <p>{dict.schedule.noFilteredRooms(minCapacity)}</p>
               <button type="button" className="text-button" onClick={() => setCapacity('')}>
-                {scheduleCopy.clearFilter}
+                {dict.schedule.clearFilter}
               </button>
             </>
           ) : (
-            scheduleCopy.filteredRooms(rooms.length, totalRooms, minCapacity)
+            dict.schedule.filteredRooms(rooms.length, totalRooms, minCapacity)
           )}
         </div>
       ) : null}

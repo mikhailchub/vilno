@@ -18,10 +18,10 @@ import {
 import { ToastViewport, useToasts } from '@/components/ui/toast';
 import { errorEnvelopeSchema, type ErrorCode } from '@/contracts/error-codes';
 import { DURATION_MAX_MINUTES, TITLE_MAX_LENGTH } from '@/contracts/limits';
-import { SLOT_MIN } from '@/domain/time';
+import { SLOT_MIN, type Locale } from '@/domain/time';
+import { getDictionary } from '@/i18n';
 
 import { CancelBookingDialog, requestCancelBooking, type CancelTarget } from './cancel-booking';
-import { bookingCopy } from './copy';
 import type { DayOption } from './types';
 
 /** How many consecutive cells one booking may cover (§5, invariant 3). */
@@ -81,13 +81,16 @@ export function BookingComposer({
   roomId,
   roomName,
   days,
+  locale,
   children,
 }: {
   roomId: string;
   roomName: string;
   days: readonly DayOption[];
+  locale: Locale;
   children: ReactNode;
 }) {
+  const dict = getDictionary(locale);
   const router = useRouter();
   const { toasts, push, dismiss } = useToasts();
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -132,18 +135,18 @@ export function BookingComposer({
     setCancelPending(false);
 
     if (outcome.ok) {
-      push('success', bookingCopy.cancelled(cancelTarget.title));
+      push('success', dict.booking.cancelled(cancelTarget.title));
       setCancelTarget(null);
       refreshGrid();
       return;
     }
 
-    setCancelError(bookingCopy.errorFor(outcome.code));
+    setCancelError(dict.errors[outcome.code]);
     // Already gone, or no longer ours: either way the grid behind the dialog is stale.
     if (outcome.code === 'BOOKING_NOT_FOUND' || outcome.code === 'FORBIDDEN') {
       refreshGrid();
     }
-  }, [cancelTarget, push, refreshGrid]);
+  }, [cancelTarget, push, refreshGrid, dict]);
 
   return (
     <ComposerContext.Provider value={{ openSlot, openFirstFree, openCancel }}>
@@ -154,6 +157,7 @@ export function BookingComposer({
           roomName={roomName}
           days={days}
           draft={draft}
+          locale={locale}
           onDraftChange={setDraft}
           onClose={() => setDraft(null)}
           onGridStale={refreshGrid}
@@ -169,11 +173,12 @@ export function BookingComposer({
           target={cancelTarget}
           pending={cancelPending}
           error={cancelError}
+          locale={locale}
           onConfirm={() => void confirmCancel()}
           onClose={closeCancel}
         />
       )}
-      <ToastViewport toasts={toasts} onDismiss={dismiss} dismissLabel={bookingCopy.dismiss} />
+      <ToastViewport toasts={toasts} onDismiss={dismiss} dismissLabel={dict.booking.dismiss} />
     </ComposerContext.Provider>
   );
 }
@@ -185,6 +190,7 @@ function CreateBookingDialog({
   roomName,
   days,
   draft,
+  locale,
   onDraftChange,
   onClose,
   onCreated,
@@ -194,11 +200,14 @@ function CreateBookingDialog({
   roomName: string;
   days: readonly DayOption[];
   draft: Draft;
+  locale: Locale;
   onDraftChange: (draft: Draft) => void;
   onClose: () => void;
   onCreated: (message: string) => void;
   onGridStale: () => void;
 }) {
+  const dict = getDictionary(locale).booking;
+  const errors = getDictionary(locale).errors;
   const headingId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
   const titleRef = useRef<HTMLInputElement>(null);
@@ -266,7 +275,7 @@ function CreateBookingDialog({
 
   const fail = (code: ErrorCode, fieldErrors: Record<string, string> | undefined) => {
     const [field = 'form'] = Object.keys(fieldErrors ?? {});
-    setFailure({ field, message: bookingCopy.errorFor(code) });
+    setFailure({ field, message: errors[code] });
     // Someone else took the slot while the form was open: the grid behind the dialog is
     // already wrong, so it is refreshed even though this request failed.
     if (code === 'SLOT_TAKEN') onGridStale();
@@ -285,17 +294,15 @@ function CreateBookingDialog({
       });
 
       if (response.ok) {
-        onCreated(
-          bookingCopy.created(title.trim(), day.label, startSlot.startLabel, endSlot.endLabel),
-        );
+        onCreated(dict.created(title.trim(), day.label, startSlot.startLabel, endSlot.endLabel));
         return;
       }
 
       const parsed = errorEnvelopeSchema.safeParse(await response.json());
       if (parsed.success) fail(parsed.data.error.code, parsed.data.error.fieldErrors);
-      else setFailure({ field: 'form', message: bookingCopy.errorFor('INTERNAL_ERROR') });
+      else setFailure({ field: 'form', message: errors.INTERNAL_ERROR });
     } catch {
-      setFailure({ field: 'form', message: bookingCopy.unreachable });
+      setFailure({ field: 'form', message: dict.unreachable });
     } finally {
       setPending(false);
     }
@@ -328,14 +335,14 @@ function CreateBookingDialog({
         aria-labelledby={headingId}
         ref={dialogRef}
       >
-        <h2 id={headingId}>{bookingCopy.dialogTitle}</h2>
+        <h2 id={headingId}>{dict.dialogTitle}</h2>
         <p className="dialog__room">
-          {bookingCopy.room}: <strong>{roomName}</strong>
+          {dict.room}: <strong>{roomName}</strong>
         </p>
 
         <form className="dialog-form" onSubmit={submit} noValidate>
           <label className="dialog-field">
-            {bookingCopy.day}
+            {dict.day}
             <select
               value={draft.day}
               onChange={(event) => chooseDay(Number(event.target.value))}
@@ -349,7 +356,7 @@ function CreateBookingDialog({
                     key={option.officeDate}
                     disabled={full && index !== draft.day}
                   >
-                    {full ? bookingCopy.dayFull(option.label) : option.label}
+                    {full ? dict.dayFull(option.label) : option.label}
                   </option>
                 );
               })}
@@ -358,7 +365,7 @@ function CreateBookingDialog({
 
           <div className="dialog-row">
             <label className="dialog-field">
-              {bookingCopy.from}
+              {dict.from}
               <select
                 value={draft.start}
                 onChange={(event) => chooseStart(Number(event.target.value))}
@@ -380,7 +387,7 @@ function CreateBookingDialog({
             </label>
 
             <label className="dialog-field">
-              {bookingCopy.to}
+              {dict.to}
               <select
                 value={draft.end}
                 onChange={(event) => onDraftChange({ ...draft, end: Number(event.target.value) })}
@@ -403,12 +410,12 @@ function CreateBookingDialog({
           </div>
 
           <label className="dialog-field">
-            {bookingCopy.title}
+            {dict.title}
             <input
               type="text"
               value={title}
               onChange={(event) => setTitle(event.target.value)}
-              placeholder={bookingCopy.titlePlaceholder}
+              placeholder={dict.titlePlaceholder}
               maxLength={TITLE_MAX_LENGTH}
               disabled={pending}
               ref={titleRef}
@@ -429,10 +436,10 @@ function CreateBookingDialog({
 
           <div className="dialog-actions">
             <button className="ghost-button" type="button" onClick={onClose} disabled={pending}>
-              {bookingCopy.cancel}
+              {dict.cancel}
             </button>
             <button className="primary-button" type="submit" disabled={pending}>
-              {pending ? bookingCopy.submitting : bookingCopy.submit}
+              {pending ? dict.submitting : dict.submit}
             </button>
           </div>
         </form>
