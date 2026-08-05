@@ -1,3 +1,5 @@
+import { BookingCardButton } from '@/components/booking/booking-card-button';
+import type { CancelTarget } from '@/components/booking/cancel-booking';
 import { bookingCopy } from '@/components/booking/copy';
 import { BookingComposer } from '@/components/booking/create-booking';
 import { NewBookingButton } from '@/components/booking/new-booking-button';
@@ -26,6 +28,7 @@ type WeekGridProps = {
   days: readonly OfficeDate[];
   userTimeZone: string;
   bookings: readonly ScheduleBooking[];
+  currentUserId: string;
 };
 
 type GridSkeletonProps = {
@@ -48,30 +51,68 @@ function BookingCard({
   slot,
   span,
   userTimeZone,
+  roomName,
+  dayLabel,
+  currentUserId,
+  now,
 }: {
   booking: ScheduleBooking;
   slot: number;
   span: number;
   userTimeZone: string;
+  roomName: string;
+  dayLabel: string;
+  currentUserId: string;
+  now: Date;
 }) {
   const start = formatInZone(booking.startAt, userTimeZone, 'en', 'time');
   const end = formatInZone(booking.endAt, userTimeZone, 'en', 'time');
-  const label = scheduleCopy.bookingLabel(booking.title, booking.authorName, start, end);
-
-  return (
-    <article
-      className={`booking-card booking-card--span-${Math.min(span, 3)}`}
-      style={{ gridRow: `${slot + 1} / span ${span}` }}
-      aria-label={label}
-      title={label}
-    >
+  const className = `booking-card booking-card--span-${Math.min(span, 3)}`;
+  const style = { gridRow: `${slot + 1} / span ${span}` };
+  const content = (
+    <>
       <strong>{booking.title}</strong>
       {span >= 2 ? (
         <span className="booking-card__meta tabular">
           {booking.authorName} · {start}–{end}
         </span>
       ) : null}
-    </article>
+    </>
+  );
+
+  // Only an own booking that has not ended yet can be cancelled (§5): the same predicate
+  // that puts it in the "upcoming" section of /my-bookings decides the button here.
+  const cancelable = booking.userId === currentUserId && booking.endAt.getTime() > now.getTime();
+  if (!cancelable) {
+    const label = scheduleCopy.bookingLabel(booking.title, booking.authorName, start, end);
+    return (
+      <article className={className} style={style} aria-label={label} title={label}>
+        {content}
+      </article>
+    );
+  }
+
+  const target: CancelTarget = {
+    id: booking.id,
+    title: booking.title,
+    roomName,
+    dayLabel,
+    userStart: start,
+    userEnd: end,
+    userTimeZone,
+    officeStart: formatInZone(booking.startAt, OFFICE_TZ, 'en', 'time'),
+    officeEnd: formatInZone(booking.endAt, OFFICE_TZ, 'en', 'time'),
+  };
+
+  return (
+    <BookingCardButton
+      className={`${className} booking-card--mine`}
+      style={style}
+      label={scheduleCopy.cancelableBookingLabel(booking.title, start, end)}
+      target={target}
+    >
+      {content}
+    </BookingCardButton>
   );
 }
 
@@ -81,6 +122,9 @@ function DayColumn({
   dayIndex,
   bookings,
   userTimeZone,
+  roomName,
+  currentUserId,
+  now,
   weekend,
   today,
 }: {
@@ -89,6 +133,9 @@ function DayColumn({
   dayIndex: number;
   bookings: readonly ScheduleBooking[];
   userTimeZone: string;
+  roomName: string;
+  currentUserId: string;
+  now: Date;
   weekend: boolean;
   today: boolean;
 }) {
@@ -137,6 +184,10 @@ function DayColumn({
             slot={placement.slot}
             span={placement.span}
             userTimeZone={userTimeZone}
+            roomName={roomName}
+            dayLabel={day.label}
+            currentUserId={currentUserId}
+            now={now}
             key={booking.id}
           />
         );
@@ -227,7 +278,7 @@ function dayOptions(
   });
 }
 
-export function WeekGrid({ room, days, userTimeZone, bookings }: WeekGridProps) {
+export function WeekGrid({ room, days, userTimeZone, bookings, currentUserId }: WeekGridProps) {
   const grid = buildWeekGrid({ days, userTz: userTimeZone });
   const now = nowUtc();
   const today = officeDateOf(now);
@@ -284,6 +335,9 @@ export function WeekGrid({ room, days, userTimeZone, bookings }: WeekGridProps) 
                 dayIndex={index}
                 bookings={bookings}
                 userTimeZone={userTimeZone}
+                roomName={room.nameEn}
+                currentUserId={currentUserId}
+                now={now}
                 weekend={index >= 5}
                 today={column.officeDate === today}
                 key={column.officeDate}

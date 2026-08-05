@@ -1,0 +1,148 @@
+'use client';
+
+import { useEffect, useId, useRef, type KeyboardEvent } from 'react';
+
+import { errorEnvelopeSchema, type ErrorCode } from '@/contracts/error-codes';
+
+import { bookingCopy } from './copy';
+
+/** Everything the dialog needs to show, resolved by the caller before it opens (§6.1). */
+export interface CancelTarget {
+  readonly id: string;
+  readonly title: string;
+  readonly roomName: string;
+  readonly dayLabel: string;
+  readonly userStart: string;
+  readonly userEnd: string;
+  readonly userTimeZone: string;
+  readonly officeStart: string;
+  readonly officeEnd: string;
+}
+
+export type CancelOutcome = { ok: true } | { ok: false; code: ErrorCode };
+
+/**
+ * The one place a cancellation is sent: the schedule grid and /my-bookings both call this
+ * rather than each owning a copy of the fetch and its error handling.
+ */
+export async function requestCancelBooking(id: string): Promise<CancelOutcome> {
+  const response = await fetch(`/api/bookings/${id}`, { method: 'DELETE' });
+  if (response.status === 204) {
+    return { ok: true };
+  }
+
+  const parsed = errorEnvelopeSchema.safeParse(await response.json().catch(() => null));
+  return { ok: false, code: parsed.success ? parsed.data.error.code : 'INTERNAL_ERROR' };
+}
+
+const FOCUSABLE = 'button:not(:disabled), a[href]';
+
+/**
+ * Details plus one explicit destructive action (§9.3, "Діалог скасування"): opening the
+ * dialog is the first step of confirmation, the labelled danger button the second. No nested
+ * confirm step — a modal a user had to deliberately open is confirmation enough for an action
+ * that only ever affects their own booking.
+ */
+export function CancelBookingDialog({
+  target,
+  pending,
+  error,
+  onConfirm,
+  onClose,
+}: {
+  target: CancelTarget;
+  pending: boolean;
+  error: string | null;
+  onConfirm: () => void;
+  onClose: () => void;
+}) {
+  const headingId = useId();
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const cancelButtonRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    const opener = document.activeElement;
+    cancelButtonRef.current?.focus();
+    return () => {
+      if (opener instanceof HTMLElement) opener.focus();
+    };
+  }, []);
+
+  const keepFocus = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'Escape') {
+      event.stopPropagation();
+      if (!pending) onClose();
+      return;
+    }
+    if (event.key !== 'Tab' || dialogRef.current === null) return;
+
+    const stops = [...dialogRef.current.querySelectorAll<HTMLElement>(FOCUSABLE)];
+    const edge = event.shiftKey ? stops[0] : stops[stops.length - 1];
+    if (edge === undefined || document.activeElement !== edge) return;
+    event.preventDefault();
+    (event.shiftKey ? stops[stops.length - 1] : stops[0])?.focus();
+  };
+
+  return (
+    <div className="dialog-backdrop" onKeyDown={keepFocus}>
+      <div
+        className="dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={headingId}
+        ref={dialogRef}
+      >
+        <h2 id={headingId}>{bookingCopy.cancelDialogTitle}</h2>
+        <p className="dialog__room">
+          {bookingCopy.room}: <strong>{target.roomName}</strong>
+        </p>
+
+        <dl className="cancel-details">
+          <div>
+            <dt>{bookingCopy.title}</dt>
+            <dd>{target.title}</dd>
+          </div>
+          <div>
+            <dt>{bookingCopy.day}</dt>
+            <dd>{target.dayLabel}</dd>
+          </div>
+          <div>
+            <dt>{bookingCopy.yourTime}</dt>
+            <dd className="tabular">
+              {target.userStart}–{target.userEnd} ({target.userTimeZone})
+            </dd>
+          </div>
+          <div>
+            <dt>{bookingCopy.officeTime}</dt>
+            <dd className="tabular">
+              {target.officeStart}–{target.officeEnd}
+            </dd>
+          </div>
+        </dl>
+
+        <p className="cancel-warning">{bookingCopy.cancelWarning}</p>
+
+        {error === null ? null : (
+          <p className="form-error" role="alert">
+            {error}
+          </p>
+        )}
+
+        <div className="dialog-actions">
+          <button className="ghost-button" type="button" onClick={onClose} disabled={pending}>
+            {bookingCopy.keepBooking}
+          </button>
+          <button
+            className="danger-button"
+            type="button"
+            onClick={onConfirm}
+            disabled={pending}
+            ref={cancelButtonRef}
+          >
+            {pending ? bookingCopy.cancelling : bookingCopy.cancelBooking}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

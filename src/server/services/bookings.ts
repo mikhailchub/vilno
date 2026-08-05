@@ -136,3 +136,29 @@ export async function createBooking(
   // The author is the actor: no join needed to say a name we were handed.
   return { ...created, authorName: actor.name };
 }
+
+/**
+ * Cancels one booking. Ownership and existence are settled by the DELETE itself (§8.1): the
+ * WHERE clause carries both `id` and `user_id`, so a foreign booking simply matches no row
+ * and the two failure cases are told apart only on that miss, with one follow-up SELECT that
+ * never runs on the success path.
+ */
+export async function cancelBooking(actor: AuthUser, bookingId: string): Promise<void> {
+  const [deleted] = await db()
+    .delete(bookings)
+    .where(and(eq(bookings.id, bookingId), eq(bookings.userId, actor.id)))
+    .returning({ id: bookings.id });
+  if (deleted !== undefined) {
+    return;
+  }
+
+  const [existing] = await db()
+    .select({ id: bookings.id })
+    .from(bookings)
+    .where(eq(bookings.id, bookingId))
+    .limit(1);
+  if (existing === undefined) {
+    throw new ApiError('BOOKING_NOT_FOUND', 'That booking no longer exists.');
+  }
+  throw new ApiError('FORBIDDEN', 'Only the booking owner can cancel it.');
+}

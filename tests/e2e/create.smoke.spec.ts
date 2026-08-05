@@ -2,7 +2,6 @@ import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 
 const DEMO_EMAIL = 'odysseus@vilno.test';
 const DEMO_PASSWORD = 'wine-dark-sea-2026';
-const DEMO_NAME = 'Odysseus of Ithaca';
 const USER_TZ = 'Europe/Berlin';
 
 // A far-future week drawn per run. The suite books for real against a live database that
@@ -70,9 +69,11 @@ test.describe('creating a booking', () => {
 
     const card = page.locator('.booking-card', { hasText: title });
     await expect(card).toBeVisible();
+    // Own bookings are the interactive, cancellable form of the card (§9.3): a different
+    // accessible name from a booking made by someone else.
     await expect(card).toHaveAttribute(
       'aria-label',
-      `${title}, booked by ${DEMO_NAME}, ${start} to ${end}`,
+      `${title}, your booking, ${start} to ${end}. Press to cancel.`,
     );
     // The cell that was clicked is now taken, so it is no longer a control.
     await expect(page.locator(`button.schedule-slot[aria-label="${slotLabel}"]`)).toHaveCount(0);

@@ -20,6 +20,7 @@ import { errorEnvelopeSchema, type ErrorCode } from '@/contracts/error-codes';
 import { DURATION_MAX_MINUTES, TITLE_MAX_LENGTH } from '@/contracts/limits';
 import { SLOT_MIN } from '@/domain/time';
 
+import { CancelBookingDialog, requestCancelBooking, type CancelTarget } from './cancel-booking';
 import { bookingCopy } from './copy';
 import type { DayOption } from './types';
 
@@ -42,6 +43,8 @@ interface Composer {
   openSlot(day: number, slot: number): void;
   /** Opens it on the earliest free cell of the week, for the empty-state call to action. */
   openFirstFree(): void;
+  /** Opens the cancel dialog on one of the actor's own, still-cancellable bookings. */
+  openCancel(target: CancelTarget): void;
 }
 
 const ComposerContext = createContext<Composer | null>(null);
@@ -88,6 +91,9 @@ export function BookingComposer({
   const router = useRouter();
   const { toasts, push, dismiss } = useToasts();
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [cancelTarget, setCancelTarget] = useState<CancelTarget | null>(null);
+  const [cancelPending, setCancelPending] = useState(false);
+  const [cancelError, setCancelError] = useState<string | null>(null);
   const [, startTransition] = useTransition();
 
   // The grid is a Server Component, so a change to it arrives by re-rendering it rather than
@@ -107,8 +113,40 @@ export function BookingComposer({
     setDraft({ day, start: slot, end: slot });
   }, [days]);
 
+  const openCancel = useCallback((target: CancelTarget) => {
+    setCancelError(null);
+    setCancelTarget(target);
+  }, []);
+
+  const closeCancel = useCallback(() => {
+    if (cancelPending) return;
+    setCancelTarget(null);
+    setCancelError(null);
+  }, [cancelPending]);
+
+  const confirmCancel = useCallback(async () => {
+    if (cancelTarget === null) return;
+    setCancelPending(true);
+    setCancelError(null);
+    const outcome = await requestCancelBooking(cancelTarget.id);
+    setCancelPending(false);
+
+    if (outcome.ok) {
+      push('success', bookingCopy.cancelled(cancelTarget.title));
+      setCancelTarget(null);
+      refreshGrid();
+      return;
+    }
+
+    setCancelError(bookingCopy.errorFor(outcome.code));
+    // Already gone, or no longer ours: either way the grid behind the dialog is stale.
+    if (outcome.code === 'BOOKING_NOT_FOUND' || outcome.code === 'FORBIDDEN') {
+      refreshGrid();
+    }
+  }, [cancelTarget, push, refreshGrid]);
+
   return (
-    <ComposerContext.Provider value={{ openSlot, openFirstFree }}>
+    <ComposerContext.Provider value={{ openSlot, openFirstFree, openCancel }}>
       {children}
       {draft === null ? null : (
         <CreateBookingDialog
@@ -124,6 +162,15 @@ export function BookingComposer({
             push('success', message);
             refreshGrid();
           }}
+        />
+      )}
+      {cancelTarget === null ? null : (
+        <CancelBookingDialog
+          target={cancelTarget}
+          pending={cancelPending}
+          error={cancelError}
+          onConfirm={() => void confirmCancel()}
+          onClose={closeCancel}
         />
       )}
       <ToastViewport toasts={toasts} onDismiss={dismiss} dismissLabel={bookingCopy.dismiss} />

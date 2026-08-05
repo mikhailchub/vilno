@@ -48,7 +48,13 @@ async function scheduleGrid({
   try {
     const schedule = await listRoomSchedule(actor, room.id, weekRange(days));
     return (
-      <WeekGrid room={room} days={days} userTimeZone={userTimeZone} bookings={schedule.bookings} />
+      <WeekGrid
+        room={room}
+        days={days}
+        userTimeZone={userTimeZone}
+        bookings={schedule.bookings}
+        currentUserId={actor.id}
+      />
     );
   } catch {
     return <ScheduleErrorState />;

@@ -865,6 +865,19 @@ html[data-room-rail='collapsed'] .room-rail:not(.room-rail--filter-active) .capa
   white-space: nowrap;
 }
 
+.booking-card--mine {
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.booking-card--mine:hover,
+.booking-card--mine:focus-visible {
+  border-color: var(--color-accent-border);
+  box-shadow: var(--shadow-float);
+}
+
 .schedule-state {
   display: grid;
   min-height: calc(20 * var(--slot-h));
@@ -982,6 +995,41 @@ html[data-room-rail='collapsed'] .room-rail:not(.room-rail--filter-active) .capa
 .dialog__room strong {
   color: var(--color-ink);
   font-weight: 600;
+}
+
+.cancel-details {
+  display: grid;
+  gap: var(--s2);
+  margin: 0 0 var(--s4);
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-2);
+  background: var(--color-accent-wash);
+}
+
+.cancel-details > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s3);
+}
+
+.cancel-details dt {
+  color: var(--color-muted);
+  font-size: var(--text-12);
+  font-weight: 600;
+}
+
+.cancel-details dd {
+  margin: 0;
+  color: var(--color-ink);
+  font-size: var(--text-12);
+  text-align: right;
+}
+
+.cancel-warning {
+  margin: 0 0 var(--s4);
+  color: var(--color-muted);
+  font-size: var(--text-12);
 }
 
 .dialog-form {
