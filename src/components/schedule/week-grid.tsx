@@ -15,6 +15,7 @@ import {
   officeDateOf,
   OFFICE_TZ,
   SLOT_MIN,
+  toOfficeLocal,
   type Locale,
   type OfficeDate,
   type WeekGridColumn,
@@ -273,6 +274,7 @@ function dayOptions(
   now: Date,
   locale: Locale,
 ): DayOption[] {
+  const dict = getDictionary(locale);
   return grid.columns.map((column) => {
     const first = column.cells[0];
     return {
@@ -280,7 +282,7 @@ function dayOptions(
       label:
         first === undefined
           ? column.officeDate
-          : `${formatInZone(first.start, OFFICE_TZ, locale, 'weekday')} ${formatInZone(first.start, OFFICE_TZ, locale, 'numericDate')}`,
+          : `${dict.schedule.dayName(toOfficeLocal(first.start).weekday)} ${formatInZone(first.start, OFFICE_TZ, locale, 'numericDate')}`,
       slots: column.cells.map((cell) => ({
         startAt: cell.start.toISOString(),
         endAt: cell.end.toISOString(),
@@ -334,7 +336,7 @@ export function WeekGrid({
                   className={`day-head${index >= 5 ? ' day-head--weekend' : ''}${isToday ? ' day-head--today' : ''}`}
                   key={column.officeDate}
                 >
-                  <strong>{formatInZone(first.start, OFFICE_TZ, locale, 'weekday')}</strong>
+                  <strong>{dict.schedule.dayName(toOfficeLocal(first.start).weekday)}</strong>
                   <span className="tabular">
                     {formatInZone(first.start, OFFICE_TZ, locale, 'numericDate')}
                   </span>

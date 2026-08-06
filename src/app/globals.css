@@ -116,9 +116,9 @@ body {
 .dashboard-shell h1,
 .auth-form h1 {
   margin: 8px 0 16px;
-  font-size: clamp(2.25rem, 7vw, 4.5rem);
-  letter-spacing: -0.05em;
-  line-height: 0.95;
+  font-size: var(--text-36);
+  letter-spacing: -0.02em;
+  line-height: var(--text-36--line-height);
 }
 
 .home-shell > p:not(.eyebrow),
@@ -165,21 +165,6 @@ body {
   margin-top: var(--s6);
 }
 
-.primary-link,
-.auth-form button {
-  border: 0;
-  border-radius: var(--radius-1);
-  color: var(--color-surface);
-  background: var(--color-accent);
-  font: inherit;
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.primary-link {
-  padding: var(--s3) 18px;
-}
-
 .auth-shell {
   display: grid;
   min-height: 100vh;
@@ -218,7 +203,6 @@ body {
 
 .auth-form h1 {
   margin-bottom: 14px;
-  font-size: clamp(2rem, 8vw, 3rem);
 }
 
 .auth-form label {
@@ -239,24 +223,10 @@ body {
   font: inherit;
 }
 
+/* A darker border, and nothing else: the ring on a focused field is the one global
+   `:where(:focus-visible)` ring, never a second treatment layered over it. */
 .auth-form input:focus {
   border-color: var(--color-accent);
-  outline: 3px solid color-mix(in srgb, var(--color-accent) 18%, transparent);
-}
-
-.auth-form button {
-  min-height: 48px;
-  margin-top: 4px;
-  cursor: pointer;
-}
-
-.auth-form button:hover:not(:disabled) {
-  background: var(--color-accent-strong);
-}
-
-.auth-form button:disabled {
-  cursor: wait;
-  opacity: 0.7;
 }
 
 .field-error,
@@ -321,10 +291,94 @@ select {
   z-index: 10;
 }
 
-.icon-button,
-.text-button,
-.danger-button {
+/* One button, two heights by role: 40px wherever a button stands among other controls —
+   toolbars, dialogs, empty states — and 44px for a form's own submit, which is the only
+   thing on its screen to press. Nothing wraps: Ukrainian is the length budget, and a label
+   that breaks to a second line takes the button's height with it. */
+.primary-link,
+.primary-button,
+.ghost-button,
+.danger-button,
+.empty-state-link,
+.auth-form button {
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 18px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-1);
+  font-size: var(--text-14);
+  font-weight: 600;
   cursor: pointer;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.primary-link,
+.primary-button,
+.empty-state-link,
+.auth-form button {
+  color: var(--color-surface);
+  background: var(--color-accent);
+}
+
+.primary-link:hover,
+.primary-button:hover:not(:disabled),
+.empty-state-link:hover:not(:disabled),
+.auth-form button:hover:not(:disabled) {
+  color: var(--color-surface);
+  background: var(--color-accent-strong);
+}
+
+.ghost-button {
+  border-color: var(--color-line);
+  color: var(--color-ink-2);
+  background: var(--color-surface);
+}
+
+.ghost-button:hover:not(:disabled) {
+  border-color: var(--color-accent-border);
+  color: var(--color-accent-strong);
+}
+
+.danger-button {
+  color: var(--color-surface);
+  background: var(--color-danger);
+}
+
+/* The submit of a form is the taller height; as a grid item it also fills its column. */
+.auth-form button {
+  min-height: 44px;
+  margin-top: 4px;
+}
+
+/* The call to action of an empty week, disabled when the week has no free cell left. */
+.empty-state-link {
+  margin-top: var(--s4);
+}
+
+.empty-state-link:disabled {
+  background: var(--color-muted);
+  cursor: not-allowed;
+}
+
+.primary-button:disabled,
+.danger-button:disabled,
+.auth-form button:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+
+.text-button {
+  padding: 0;
+  border: 0;
+  color: var(--color-accent-strong);
+  background: transparent;
+  font-size: var(--text-14);
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
 }
 
 .icon-button {
@@ -336,35 +390,14 @@ select {
   border-radius: var(--radius-1);
   color: var(--color-muted);
   background: var(--color-surface);
+  cursor: pointer;
   place-items: center;
+  white-space: nowrap;
 }
 
 .icon-button:disabled {
   cursor: not-allowed;
   opacity: 0.48;
-}
-
-.text-button {
-  padding: 0;
-  border: 0;
-  color: var(--color-accent-strong);
-  background: transparent;
-  font-weight: 600;
-}
-
-.danger-button {
-  min-height: 40px;
-  padding: 0 var(--s4);
-  border: 0;
-  border-radius: var(--radius-1);
-  color: var(--color-surface);
-  background: var(--color-danger);
-  font-weight: 600;
-}
-
-.danger-button:disabled {
-  cursor: wait;
-  opacity: 0.7;
 }
 
 .schedule-page {
@@ -414,8 +447,8 @@ select {
   margin: 0;
   font-size: var(--text-28);
   font-weight: 600;
-  letter-spacing: -0.025em;
-  line-height: 1.1;
+  letter-spacing: -0.02em;
+  line-height: var(--text-28--line-height);
 }
 
 .schedule-heading__title > span {
@@ -474,6 +507,8 @@ select {
   font-size: var(--text-12);
   font-weight: 500;
   text-decoration: none;
+  /* "Цей тиждень" breaks over two lines at 390px and takes the row's height with it. */
+  white-space: nowrap;
 }
 
 .week-navigation__today:hover {
@@ -627,11 +662,22 @@ html[data-room-rail='collapsed'] .room-rail:not(.room-rail--filter-active) .capa
   white-space: nowrap;
 }
 
+/* Floor, separator, capacity in three cells of fixed width rather than one run of text: with
+   both numbers right-aligned in a cell of their own, `1 · 4` and `3 · 20` put their floors in
+   one column and their dots in another, so six rows of meta read as a column and not as
+   noise. */
 .room-link__meta {
+  display: grid;
   flex: none;
+  grid-template-columns: 2ch 10px 2ch;
   color: var(--color-faint);
   font-size: var(--text-12);
   font-weight: 400;
+  text-align: right;
+}
+
+.room-link__meta > span:nth-child(2) {
+  text-align: center;
 }
 
 :is(
@@ -767,8 +813,13 @@ html[data-room-rail='collapsed'] .room-rail:not(.room-rail--filter-active) .capa
   color: var(--color-accent);
 }
 
+/* The body is exactly the office window — its first row opens at 09:00 and its last closes at
+   19:00 office time — so both boundaries are its own edges. The 09:00 edge is the header's
+   bottom border; this is the 19:00 one, drawn at the same weight so the bookable block reads
+   as one regardless of what the gutter says in the reader's own zone. */
 .schedule-grid__body {
   position: relative;
+  border-bottom: 1px solid var(--color-line);
 }
 
 .time-gutter,
@@ -861,7 +912,8 @@ html[data-room-rail='collapsed'] .room-rail:not(.room-rail--filter-active) .capa
   right: 3px;
   color: var(--color-warning);
   font-family: var(--font-mono);
-  font-size: 9px;
+  /* 12 is the floor of the scale; 9px was a size the system does not own. */
+  font-size: var(--text-12);
   line-height: 1;
 }
 
@@ -975,6 +1027,7 @@ html[data-room-rail='collapsed'] .room-rail:not(.room-rail--filter-active) .capa
   font-size: var(--text-20);
   font-weight: 600;
   letter-spacing: -0.02em;
+  line-height: var(--text-20--line-height);
 }
 
 .schedule-state p {
@@ -995,30 +1048,6 @@ html[data-room-rail='collapsed'] .room-rail:not(.room-rail--filter-active) .capa
 
 .schedule-state--empty > div {
   pointer-events: auto;
-}
-
-.empty-state-link {
-  display: inline-block;
-  margin-top: var(--s4);
-  padding: var(--s3) 18px;
-  border: 0;
-  border-radius: var(--radius-1);
-  color: var(--color-surface);
-  background: var(--color-accent);
-  font-size: var(--text-14);
-  font-weight: 600;
-  cursor: pointer;
-  text-decoration: none;
-}
-
-.empty-state-link:hover:not(:disabled) {
-  color: var(--color-surface);
-  background: var(--color-accent-strong);
-}
-
-.empty-state-link:disabled {
-  background: var(--color-muted);
-  cursor: not-allowed;
 }
 
 .schedule-state--error {
@@ -1067,6 +1096,7 @@ html[data-room-rail='collapsed'] .room-rail:not(.room-rail--filter-active) .capa
   font-size: var(--text-20);
   font-weight: 600;
   letter-spacing: -0.02em;
+  line-height: var(--text-20--line-height);
 }
 
 .dialog__room {
@@ -1087,7 +1117,9 @@ html[data-room-rail='collapsed'] .room-rail:not(.room-rail--filter-active) .capa
   padding: var(--s3) var(--s4);
   border: 1px solid var(--color-line);
   border-radius: var(--radius-2);
-  background: var(--color-accent-wash);
+  /* Sunken, not accent: green means yours, now, or selected — never the thing being
+     destroyed. This panel is read-only detail in a dialog that is about to delete it. */
+  background: var(--color-sunken);
 }
 
 .cancel-details > div {
@@ -1169,41 +1201,6 @@ html[data-room-rail='collapsed'] .room-rail:not(.room-rail--filter-active) .capa
   justify-content: flex-end;
   gap: var(--s2);
   margin-top: var(--s2);
-}
-
-.primary-button,
-.ghost-button {
-  min-height: 42px;
-  padding: 0 18px;
-  border: 1px solid transparent;
-  border-radius: var(--radius-1);
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.primary-button {
-  color: var(--color-surface);
-  background: var(--color-accent);
-}
-
-.primary-button:hover:not(:disabled) {
-  background: var(--color-accent-strong);
-}
-
-.primary-button:disabled {
-  cursor: wait;
-  opacity: 0.7;
-}
-
-.ghost-button {
-  border-color: var(--color-line);
-  color: var(--color-ink-2);
-  background: var(--color-surface);
-}
-
-.ghost-button:hover:not(:disabled) {
-  border-color: var(--color-accent-border);
-  color: var(--color-accent-strong);
 }
 
 .toast-viewport {
@@ -1305,6 +1302,7 @@ html[data-room-rail='collapsed'] .room-rail:not(.room-rail--filter-active) .capa
   font-size: var(--text-28);
   font-weight: 600;
   letter-spacing: -0.02em;
+  line-height: var(--text-28--line-height);
 }
 
 .my-bookings-heading__actions {
@@ -1425,6 +1423,7 @@ html[data-room-rail='collapsed'] .room-rail:not(.room-rail--filter-active) .capa
   font-size: var(--text-20);
   font-weight: 600;
   letter-spacing: -0.02em;
+  line-height: var(--text-20--line-height);
 }
 
 .my-bookings-message p {
@@ -1451,6 +1450,13 @@ html[data-room-rail='collapsed'] .room-rail:not(.room-rail--filter-active) .capa
    for the ride. Wrapping the row keeps the heading's own width at or under the viewport, so
    only the grid below it needs the horizontal scrollbar (§9.3). */
 @media (max-width: 640px) {
+  /* The auth headline is the one page title that drops a step on a narrow screen: the card it
+     sits in is 440px at most, and 36px of "Створення акаунту" wraps inside it. */
+  .auth-form h1 {
+    font-size: var(--text-28);
+    line-height: var(--text-28--line-height);
+  }
+
   .schedule-page {
     padding: var(--s2);
   }
@@ -1468,6 +1474,7 @@ html[data-room-rail='collapsed'] .room-rail:not(.room-rail--filter-active) .capa
 
   .schedule-heading h1 {
     font-size: var(--text-20);
+    line-height: var(--text-20--line-height);
   }
 
   .schedule-heading__actions {

@@ -32,9 +32,12 @@ export const en = {
     language: 'Language',
   },
 
+  // An eyebrow is a label, not a sentence: uppercase type tracked at 0.12em stops being
+  // readable after about three words, so every one of them stays inside 24 characters and
+  // the wit lives in the 16px lede under the title instead (§9.2).
   home: {
-    eyebrow: 'Meeting rooms, without the meeting-room drama',
-    tagline: 'Book a place for the conversation that needs one.',
+    eyebrow: 'Vilno · rooms',
+    tagline: 'Meeting rooms without the drama. Book a place for the conversation that needs one.',
     createAccount: 'Create account',
     signIn: 'Sign in',
   },
@@ -47,7 +50,7 @@ export const en = {
       pending: 'Signing in…',
     },
     register: {
-      eyebrow: 'Make space for good work',
+      eyebrow: 'Space for good work',
       title: 'Create your account',
       submit: 'Create account',
       pending: 'Creating account…',
@@ -86,13 +89,21 @@ export const en = {
     yourTime: 'Your time',
     officeTime: 'Office time',
     cancelWarning: 'This cannot be undone.',
-    keepBooking: 'Keep booking',
+    // The safe action is a verb on its own; only the destructive one keeps its object, so
+    // the two buttons differ in weight and neither wraps under the Ukrainian dictionary.
+    keepBooking: 'Keep',
     cancelBooking: 'Cancel booking',
     cancelling: 'Cancelling…',
     cancelled: (title: string) => `Cancelled "${title}"`,
   },
 
   schedule: {
+    // Short day names ship with the dictionary rather than coming out of the runtime's
+    // calendar data: that keeps both grids in one typographic register — sentence case in
+    // each language's own convention — instead of whatever case the installed CLDR happens
+    // to carry for that locale. Indexed by ISO weekday, 1 = Monday.
+    dayName: (weekday: number): string =>
+      ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][weekday - 1] ?? '',
     rooms: 'Rooms',
     availableRooms: 'Available rooms',
     seats: 'Seats',

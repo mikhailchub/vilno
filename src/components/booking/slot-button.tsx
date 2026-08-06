@@ -22,6 +22,9 @@ export function SlotButton({
 }) {
   const composer = useComposer();
 
+  // No `title`: an OS tooltip is drawn by the browser, in the system font, on the one surface
+  // in the product that is otherwise entirely ours. The hover "+" and the cell tint already
+  // say the cell is free, and the same string still reaches assistive tech as the name.
   return (
     <button
       className="schedule-slot schedule-slot--open"
@@ -29,7 +32,6 @@ export function SlotButton({
       type="button"
       onClick={() => composer?.openSlot(day, slot)}
       aria-label={label}
-      title={label}
     >
       {children}
     </button>

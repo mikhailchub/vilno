@@ -20,6 +20,7 @@ import {
   officeDateOf,
   OFFICE_TZ,
   parseIsoInstant,
+  toOfficeLocal,
   type Locale,
 } from '@/domain/time';
 import { getDictionary, localizedRoomName } from '@/i18n';
@@ -45,7 +46,8 @@ function toRow(item: MyBookingSummaryWire, userTimeZone: string, locale: Locale)
   const end = parseIsoInstant(item.endAt);
   if (start === null || end === null) return null;
 
-  const dayLabel = `${formatInZone(start, OFFICE_TZ, locale, 'weekday')} ${formatInZone(start, OFFICE_TZ, locale, 'numericDate')}`;
+  const dayName = getDictionary(locale).schedule.dayName(toOfficeLocal(start).weekday);
+  const dayLabel = `${dayName} ${formatInZone(start, OFFICE_TZ, locale, 'numericDate')}`;
   const userStart = formatInZone(start, userTimeZone, locale, 'time');
   const userEnd = formatInZone(end, userTimeZone, locale, 'time');
   const roomName = localizedRoomName({ nameEn: item.roomNameEn, nameUk: item.roomNameUk }, locale);

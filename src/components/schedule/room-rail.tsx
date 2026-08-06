@@ -140,8 +140,12 @@ export function RoomRail(props: RoomRailProps) {
                 {name.slice(0, 1)}
               </span>
               <span className="room-link__name">{name}</span>
+              {/* Three cells, not one run of text: the rule that lays them out needs a box
+                  per value to align floors under floors and every dot in one column. */}
               <span className="room-link__meta tabular">
-                {room.floor} · {room.capacity}
+                <span>{room.floor}</span>
+                <span>·</span>
+                <span>{room.capacity}</span>
               </span>
             </Link>
           );
