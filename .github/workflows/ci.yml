@@ -43,3 +43,118 @@ jobs:
 
       - name: Build
         run: npm run build
+
+  # The two levels that need a database get a job each (§10). They are not merged into one:
+  # "the API refuses a foreign Origin" and "the grid survives a reload in Los Angeles" fail
+  # for unrelated reasons, and a single red job would hide which of the two it was.
+  api:
+    name: api tests
+    needs: checks
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: vilno
+          POSTGRES_PASSWORD: vilno
+          POSTGRES_DB: vilno
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U vilno -d vilno"
+          --health-interval 3s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      # The no-docker path of .env.local.example, which is the one a runner can take: the
+      # database is a service container, so there is no compose network to join.
+      DATABASE_URL: postgres://vilno:vilno@localhost:5432/vilno
+      SESSION_SECRET: ci-secret-not-a-real-one-0123456789
+      COOKIE_SECURE: 'false'
+      OFFICE_TZ: Europe/Kyiv
+      NOTIFY_BEFORE_MINUTES: '10'
+      EMAIL_VERIFICATION: dev
+      DEFAULT_LOCALE: en
+      TEST_BASE_URL: http://localhost:3000
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Migrate and seed
+        run: npm run db:setup
+
+      - name: Build
+        run: npm run build
+
+      - name: Start the application
+        run: .github/scripts/start-app.sh
+
+      # A client of the running application, over HTTP, exactly like the browser (§2).
+      - name: API tests
+        run: npm run test:api
+
+  e2e:
+    name: e2e tests
+    needs: checks
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: vilno
+          POSTGRES_PASSWORD: vilno
+          POSTGRES_DB: vilno
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U vilno -d vilno"
+          --health-interval 3s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgres://vilno:vilno@localhost:5432/vilno
+      SESSION_SECRET: ci-secret-not-a-real-one-0123456789
+      COOKIE_SECURE: 'false'
+      OFFICE_TZ: Europe/Kyiv
+      NOTIFY_BEFORE_MINUTES: '10'
+      EMAIL_VERIFICATION: dev
+      DEFAULT_LOCALE: en
+      # Set, so Playwright talks to the server started below instead of starting a second
+      # one and building the application a second time with it.
+      TEST_BASE_URL: http://localhost:3000
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Migrate and seed
+        run: npm run db:setup
+
+      - name: Build
+        run: npm run build
+
+      - name: Start the application
+        run: .github/scripts/start-app.sh
+
+      # Against the production build, never against `next dev` (§10).
+      - name: E2E tests
+        run: npm run test:e2e
+
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-failures
+          path: test-results/
+          retention-days: 7
