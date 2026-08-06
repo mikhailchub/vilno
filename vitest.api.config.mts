@@ -15,6 +15,7 @@ const port = process.env.WEB_PORT ?? fileEnv.WEB_PORT ?? '3000';
 export default defineConfig({
   test: {
     include: ['tests/api/**/*.spec.ts'],
+    setupFiles: ['./tests/api/support/cleanup.ts'],
     environment: 'node',
     env: {
       TEST_BASE_URL: process.env.TEST_BASE_URL ?? `http://localhost:${port}`,

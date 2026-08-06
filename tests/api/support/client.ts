@@ -31,6 +31,36 @@ export interface Client {
   setCookie(name: string, value: string): void;
 }
 
+/** Every booking a spec file has created, with the client that may cancel it. */
+const createdBookings: { owner: Client; id: string }[] = [];
+
+function rememberBooking(owner: Client, path: string, status: number, body: unknown): void {
+  if (status !== 201 || new URL(path, BASE_URL).pathname !== '/api/bookings') return;
+  const id = (body as { booking?: { id?: unknown } } | undefined)?.booking?.id;
+  if (typeof id === 'string') createdBookings.push({ owner, id });
+}
+
+/**
+ * Cancels everything the current spec file booked, through the API and as the owner, which
+ * is the only door this suite has (§2).
+ *
+ * The suite writes to a live database that keeps whatever it is given, so tests aim at a
+ * random far-future day to stay out of each other's way. That only works while those days
+ * are mostly free: without this, every run leaves ~20 days occupied for good, and after a
+ * few dozen runs a new run draws a day some earlier one already took and fails on a
+ * `SLOT_TAKEN` nobody wrote a test for. Releasing them keeps the odds where they were on
+ * the first run — and leaves the reviewer's stack as the suite found it.
+ *
+ * Failures are ignored on purpose: a booking the test itself cancelled answers 404, which is
+ * already the state this wants.
+ */
+export async function releaseCreatedBookings(): Promise<void> {
+  const pending = createdBookings.splice(0);
+  await Promise.all(
+    pending.map(({ owner, id }) => owner.delete(`/api/bookings/${id}`).catch(() => undefined)),
+  );
+}
+
 const unreachable = (cause: unknown): Error =>
   new Error(
     `No application answering at ${BASE_URL}. Start the stack first:\n` +
@@ -84,15 +114,18 @@ export function client(): Client {
     }
 
     const text = await response.text();
+    const body = (text === '' ? undefined : JSON.parse(text)) as T;
+    if (method === 'POST') rememberBooking(api, path, response.status, body);
+
     return {
       status: response.status,
-      body: (text === '' ? undefined : JSON.parse(text)) as T,
+      body,
       setCookie,
       header: (name) => response.headers.get(name),
     };
   };
 
-  return {
+  const api: Client = {
     get: (path, options = {}) => send('GET', path, options),
     post: (path, options = {}) => send('POST', path, options),
     delete: (path, options = {}) => send('DELETE', path, options),
@@ -101,6 +134,7 @@ export function client(): Client {
       jar.set(name, value);
     },
   };
+  return api;
 }
 
 /** A fresh address per test, so the suite never depends on the state of the database. */

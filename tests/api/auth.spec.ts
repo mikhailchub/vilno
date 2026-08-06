@@ -158,8 +158,20 @@ describe('the session cookie', () => {
     const { api } = await signedIn();
     const token = api.cookie('session');
     expect(token).toBeDefined();
-    // Flip the last character of the signature: same shape, wrong signature.
-    const forged = `${token?.slice(0, -1) ?? ''}${token?.endsWith('a') === true ? 'b' : 'a'}`;
+    // Flip the FIRST character of the signature: same shape, wrong signature.
+    //
+    // Not the last one. An HS256 signature is 32 bytes in 43 base64url characters, and 43
+    // characters carry 258 bits — so the final character's low two bits decode to nothing,
+    // and one flip in sixteen lands on a different character that means the same 32 bytes.
+    // The token then verifies and this test reports a forgery accepted once every dozen or
+    // so runs, blaming the application for arithmetic that happened here.
+    const segments = (token ?? '').split('.');
+    const signature = segments[2] ?? '';
+    const forged = [
+      segments[0],
+      segments[1],
+      `${signature.startsWith('a') ? 'b' : 'a'}${signature.slice(1)}`,
+    ].join('.');
     api.setCookie('session', forged);
 
     const me = await api.get<ErrorEnvelope>('/api/auth/me');
