@@ -86,9 +86,15 @@ test.describe('weekly schedule', () => {
     await expect(page).toHaveURL(/\/rooms\/[0-9a-f-]+$/);
     await expect(compactBooking).toBeVisible();
     await expect(compactBooking.locator('.booking-card__meta')).toHaveCount(0);
+    // What a one-slot card owes the reader is a full accessible name, since it has no room
+    // for the meta line above. Which name depends on the clock and not on this test: the
+    // seed puts this booking at 09:00 of the office day it ran on, and it belongs to the
+    // demo user, so a gate that runs before 09:30 in Kyiv finds it still cancellable and the
+    // card is a button reading "your booking". Both spellings are correct; pinning one of
+    // them made the suite red for the nine hours a day the other one is right.
     await expect(compactBooking).toHaveAttribute(
       'aria-label',
-      /Morning assembly on Scheria, booked by Odysseus of Ithaca/,
+      /^Morning assembly on Scheria, (?:booked by Odysseus of Ithaca|your booking), \d{2}:\d{2} to \d{2}:\d{2}/,
     );
 
     await page.getByRole('link', { name: 'Next week' }).click();
