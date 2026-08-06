@@ -170,6 +170,11 @@ export function MyBookingsPanel({
       return;
     }
 
+    if (outcome.reason === 'unreachable') {
+      setCancelError(dict.booking.unreachable);
+      return;
+    }
+
     setCancelError(dict.errors[outcome.code]);
     // Already gone, or no longer ours: either way this row no longer belongs in the list.
     if (outcome.code === 'BOOKING_NOT_FOUND' || outcome.code === 'FORBIDDEN') {

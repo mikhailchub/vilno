@@ -141,6 +141,11 @@ export function BookingComposer({
       return;
     }
 
+    if (outcome.reason === 'unreachable') {
+      setCancelError(dict.booking.unreachable);
+      return;
+    }
+
     setCancelError(dict.errors[outcome.code]);
     // Already gone, or no longer ours: either way the grid behind the dialog is stale.
     if (outcome.code === 'BOOKING_NOT_FOUND' || outcome.code === 'FORBIDDEN') {

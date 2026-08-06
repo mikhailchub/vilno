@@ -19,20 +19,39 @@ export interface CancelTarget {
   readonly officeEnd: string;
 }
 
-export type CancelOutcome = { ok: true } | { ok: false; code: ErrorCode };
+export type CancelOutcome =
+  | { ok: true }
+  | { ok: false; reason: 'unreachable' }
+  | { ok: false; reason: 'refused'; code: ErrorCode };
 
 /**
  * The one place a cancellation is sent: the schedule grid and /my-bookings both call this
  * rather than each owning a copy of the fetch and its error handling.
+ *
+ * A server that refuses and a server that cannot be reached are different answers, and the
+ * caller has to tell them apart: "something went wrong on our side" is a sentence about a
+ * server that answered. An unreachable one is also the only case where `fetch` rejects, so
+ * without this catch the rejection escapes the caller's `await` and the dialog stays on
+ * "Cancelling…" with both buttons disabled — no error, no retry, no way out but a reload.
  */
 export async function requestCancelBooking(id: string): Promise<CancelOutcome> {
-  const response = await fetch(`/api/bookings/${id}`, { method: 'DELETE' });
+  let response: Response;
+  try {
+    response = await fetch(`/api/bookings/${id}`, { method: 'DELETE' });
+  } catch {
+    return { ok: false, reason: 'unreachable' };
+  }
+
   if (response.status === 204) {
     return { ok: true };
   }
 
   const parsed = errorEnvelopeSchema.safeParse(await response.json().catch(() => null));
-  return { ok: false, code: parsed.success ? parsed.data.error.code : 'INTERNAL_ERROR' };
+  return {
+    ok: false,
+    reason: 'refused',
+    code: parsed.success ? parsed.data.error.code : 'INTERNAL_ERROR',
+  };
 }
 
 const FOCUSABLE = 'button:not(:disabled), a[href]';
