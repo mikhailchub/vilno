@@ -64,6 +64,9 @@
   --time-col: 66px;
   --slot-h: 28px;
   --day-min: 112px;
+  /* A weekend carries its date and nothing else, so it costs a column of digits rather than
+     a column of the week. One that holds a booking takes --day-min like any weekday. */
+  --day-weekend: 48px;
   --day-head: 44px;
   --rail-open: 250px;
   --rail-closed: 56px;
@@ -284,6 +287,13 @@ select {
   opacity: 0.7;
 }
 
+/* Endonym on a wide screen, two letters where band one has to fit a phone. Which one is
+   drawn is a viewport question; what the button is called is not, so the accessible name is
+   the endonym at both widths. */
+.locale-switcher__short {
+  display: none;
+}
+
 .locale-switcher-dock {
   position: fixed;
   top: var(--s5);
@@ -400,15 +410,17 @@ select {
   opacity: 0.48;
 }
 
-.schedule-page {
+.app-page {
   min-height: 100vh;
   padding: var(--s4);
 }
 
-.schedule-shell {
+/* No min-height: the grid is a fixed twenty rows of 28px, and a card stretched to the
+   viewport left 200–280px of blank surface under the last hour with the rail's border
+   running down through it. The card hugs the grid; paper shows below it. */
+.app-shell {
   display: flex;
   width: 100%;
-  min-height: calc(100vh - var(--s6));
   overflow: hidden;
   border: 1px solid var(--color-line);
   border-radius: var(--radius-2);
@@ -416,13 +428,114 @@ select {
   box-shadow: var(--shadow-raise);
 }
 
-.schedule-main {
+.app-main {
   min-width: 0;
   overflow: auto;
   flex: 1;
 }
 
-.schedule-heading {
+/* Band one: the application. It sits on paper above the card, is the same on every
+   authenticated screen, and keeps its single row at every width (§9.2). */
+.app-band {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s5);
+  padding: 0 2px var(--s3);
+}
+
+.app-band__identity,
+.app-band__account {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+}
+
+/* The two destinations never give up a pixel: they are what the row is for. Everything the
+   row has to find at 390px comes out of the name on the right, which is the one thing in
+   band one that can say less and still say enough. */
+.app-band__identity {
+  flex: none;
+  gap: 28px;
+}
+
+.app-band__account {
+  gap: var(--s4);
+}
+
+.app-band__account .locale-switcher,
+.account .text-button {
+  flex: none;
+}
+
+.app-band__wordmark {
+  flex: none;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.account {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+  padding-left: var(--s4);
+  border-left: 1px solid var(--color-line);
+}
+
+/* The name gives up its width before anything else does, and never takes the row with it. */
+.account__name {
+  overflow: hidden;
+  min-width: 0;
+  max-width: 180px;
+  color: var(--color-ink);
+  font-size: var(--text-14);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* One tab component, two jobs: the destinations in band one and Upcoming / Past inside
+   /my-bookings. Underlined only where the tabs head a list. */
+.tabs {
+  display: flex;
+  gap: 20px;
+}
+
+.tabs--underlined {
+  margin-bottom: var(--s4);
+  border-bottom: 1px solid var(--color-line);
+}
+
+.tab {
+  padding: var(--s2) 2px;
+  border-bottom: 2px solid transparent;
+  color: var(--color-muted);
+  font-size: var(--text-14);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.tab:hover {
+  color: var(--color-ink);
+}
+
+.tab--active {
+  border-bottom-color: var(--color-accent);
+  color: var(--color-accent-strong);
+}
+
+.tabs--underlined .tab {
+  padding: var(--s3) 2px;
+}
+
+.tab__short {
+  display: none;
+}
+
+/* Band two: this page. The room and the week on the schedule, the title on /my-bookings —
+   nothing in it survives a change of destination, which is what separates it from band one. */
+.page-band {
   display: flex;
   min-height: 78px;
   align-items: flex-end;
@@ -431,19 +544,26 @@ select {
   padding: var(--s4) var(--s5) var(--s3);
 }
 
-.schedule-heading__title {
+.page-band__info {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+}
+
+.page-band__title {
   display: flex;
   align-items: baseline;
   gap: var(--s3);
 }
 
-.schedule-heading__actions {
+.page-band__controls {
   display: flex;
+  flex: none;
   align-items: center;
-  gap: var(--s4);
+  gap: var(--s3);
 }
 
-.schedule-heading h1 {
+.page-band h1 {
   margin: 0;
   font-size: var(--text-28);
   font-weight: 600;
@@ -451,13 +571,13 @@ select {
   line-height: var(--text-28--line-height);
 }
 
-.schedule-heading__title > span {
+.page-band__title > span {
   color: var(--color-muted);
   font-size: var(--text-12);
 }
 
 .timezone-banner {
-  margin: 5px 0 0;
+  margin: 0;
   color: var(--color-muted);
   font-size: var(--text-12);
 }
@@ -481,31 +601,77 @@ select {
   color: var(--color-warning);
 }
 
-.week-controls,
+/* Four controls that all move time, drawn as one instrument: a single bordered segment with
+   hairline dividers instead of a row of separate boxes (§9.2, D4). The day stepper under
+   640px is the same segment with the label and the two steps, so it reads as the same tool
+   doing a smaller job. */
+/* No `overflow: hidden` on the segment, though it would be the quick way to clip the corners:
+   it also zeroes the automatic minimum size, and a squeezed segment then swallowed the arrows
+   and "This week" instead of shortening the label. Only the one child with a fill of its own
+   needs the corner rounded. */
 .week-navigation {
-  display: flex;
-  align-items: center;
+  display: inline-flex;
+  height: 36px;
+  align-items: stretch;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-1);
+  background: var(--color-surface);
 }
 
-.week-navigation {
-  gap: var(--s2);
-}
-
-.week-navigation__label {
-  min-width: 190px;
-  color: var(--color-ink);
+/* Everything but the label keeps its size: on a phone the segment gives up the week's dates
+   before it gives up the two arrows that move it. */
+.week-navigation__step {
+  display: grid;
+  width: 34px;
+  flex: none;
+  padding: 0;
+  border: 0;
+  color: var(--color-muted);
+  background: transparent;
+  font-family: var(--font-mono);
   font-size: var(--text-14);
+  cursor: pointer;
+  place-items: center;
+  text-decoration: none;
+}
+
+.week-navigation__step:hover:not(:disabled) {
+  color: var(--color-accent-strong);
+}
+
+.week-navigation__step:disabled {
+  cursor: not-allowed;
+  opacity: 0.48;
+}
+
+/* The one part that shrinks, and it truncates rather than clipping mid-digit. Its line-height
+   is the segment's inner height, which is what centres the text now that the box has to be a
+   block for `text-overflow` to have anything to work on. */
+.week-navigation__label {
+  overflow: hidden;
+  min-width: 150px;
+  padding: 0 10px;
+  border-right: 1px solid var(--color-hairline);
+  border-left: 1px solid var(--color-hairline);
+  color: var(--color-ink);
+  font-size: var(--text-12);
+  line-height: 34px;
   text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .week-navigation__today {
-  padding: 8px var(--s3);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-1);
+  display: grid;
+  flex: none;
+  padding: 0 var(--s3);
+  border-left: 1px solid var(--color-hairline);
+  border-radius: 0 var(--radius-1) var(--radius-1) 0;
   color: var(--color-ink-2);
-  background: var(--color-surface);
+  background: var(--color-hairline-soft);
   font-size: var(--text-12);
   font-weight: 500;
+  place-items: center;
   text-decoration: none;
   /* "Цей тиждень" breaks over two lines at 390px and takes the row's height with it. */
   white-space: nowrap;
@@ -513,7 +679,35 @@ select {
 
 .week-navigation__today:hover {
   color: var(--color-accent-strong);
-  border-color: var(--color-accent-border);
+}
+
+/* Week or one day, and only under 640px: above it the week already fits, so the switch has
+   nothing to do and is not rendered at all (§9.3). */
+.view-switch {
+  display: none;
+  flex: none;
+  height: 36px;
+  padding: 3px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-1);
+  background: var(--color-surface);
+}
+
+.view-switch__option {
+  padding: 0 10px;
+  border: 0;
+  border-radius: 4px;
+  color: var(--color-muted);
+  background: transparent;
+  font-size: var(--text-12);
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.view-switch__option--active {
+  color: var(--color-accent-strong);
+  background: var(--color-accent-soft);
 }
 
 .room-rail {
@@ -732,17 +926,39 @@ html[data-room-rail='collapsed'] .room-rail:not(.room-rail--filter-active) .capa
   margin: 0 0 var(--s2);
 }
 
+/* Five weekdays share what the week has to give; Saturday and Sunday take 48px of date
+   unless they hold something. Which of the two is which is decided once on the server and
+   arrives as a data attribute, so a column never widens under a reader mid-week (§9.2, D21).
+   Each weekend contributes two values — the track it lays out and the width it guarantees —
+   because minmax() cannot be summed inside calc(). */
 .schedule-grid {
+  --saturday-track: var(--day-weekend);
+  --saturday-min: var(--day-weekend);
+  --sunday-track: var(--day-weekend);
+  --sunday-min: var(--day-weekend);
+
   position: relative;
-  min-width: calc(var(--time-col) + 7 * var(--day-min));
+  min-width: calc(var(--time-col) + 5 * var(--day-min) + var(--saturday-min) + var(--sunday-min));
   border-top: 1px solid var(--color-line);
   background: var(--color-surface);
+}
+
+.schedule-grid[data-saturday='full'] {
+  --saturday-track: minmax(var(--day-min), 1fr);
+  --saturday-min: var(--day-min);
+}
+
+.schedule-grid[data-sunday='full'] {
+  --sunday-track: minmax(var(--day-min), 1fr);
+  --sunday-min: var(--day-min);
 }
 
 .schedule-grid__header,
 .schedule-grid__body {
   display: grid;
-  grid-template-columns: var(--time-col) repeat(7, minmax(var(--day-min), 1fr));
+  grid-template-columns:
+    var(--time-col) repeat(5, minmax(var(--day-min), 1fr))
+    var(--saturday-track) var(--sunday-track);
 }
 
 .schedule-grid__header {
@@ -797,6 +1013,28 @@ html[data-room-rail='collapsed'] .room-rail:not(.room-rail--filter-active) .capa
 
 .day-head--weekend {
   background: var(--color-sunken);
+}
+
+/* A collapsed weekend is 48px wide, so its date stands upright in the column and its day
+   name steps out of the layout without leaving the accessible name. */
+.day-head--collapsed {
+  display: grid;
+  padding: 6px 0;
+  place-items: center;
+}
+
+.day-head--collapsed strong {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.day-head--collapsed > span {
+  margin-top: 0;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
 }
 
 .day-head--today {
@@ -1051,7 +1289,6 @@ html[data-room-rail='collapsed'] .room-rail:not(.room-rail--filter-active) .capa
 }
 
 .schedule-state--error {
-  min-width: calc(var(--time-col) + 7 * var(--day-min));
   border-top: 1px solid var(--color-line);
 }
 
@@ -1099,7 +1336,8 @@ html[data-room-rail='collapsed'] .room-rail:not(.room-rail--filter-active) .capa
   line-height: var(--text-20--line-height);
 }
 
-.dialog__room {
+.dialog__room,
+.dialog__draft {
   margin: var(--s1) 0 var(--s4);
   color: var(--color-muted);
   font-size: var(--text-12);
@@ -1108,6 +1346,25 @@ html[data-room-rail='collapsed'] .room-rail:not(.room-rail--filter-active) .capa
 .dialog__room strong {
   color: var(--color-ink);
   font-weight: 600;
+}
+
+/* The whole draft as one machine string — room, day, both ends — so the cell that was
+   clicked is verifiable without reading the controls under it (§9.2, D16). */
+.dialog__draft {
+  overflow: hidden;
+  color: var(--color-ink-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.field-counter {
+  color: var(--color-muted);
+  font-size: var(--text-12);
+  font-weight: 400;
+}
+
+.field-counter--full {
+  color: var(--color-danger);
 }
 
 .cancel-details {
@@ -1282,58 +1539,9 @@ html[data-room-rail='collapsed'] .room-rail:not(.room-rail--filter-active) .capa
   background: var(--color-sunken);
 }
 
-.my-bookings-page {
-  max-width: 760px;
-  min-height: 100vh;
-  margin: 0 auto;
-  padding: var(--s4);
-}
-
-.my-bookings-heading {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: var(--s4);
-  padding: var(--s4) 0 var(--s3);
-}
-
-.my-bookings-heading h1 {
-  margin: 0;
-  font-size: var(--text-28);
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  line-height: var(--text-28--line-height);
-}
-
-.my-bookings-heading__actions {
-  display: flex;
-  align-items: center;
-  gap: var(--s4);
-}
-
-.my-bookings-tabs {
-  display: flex;
-  gap: var(--s2);
-  margin-bottom: var(--s4);
-  border-bottom: 1px solid var(--color-line);
-}
-
-.my-bookings-tab {
-  padding: var(--s3) var(--s2);
-  border-bottom: 2px solid transparent;
-  color: var(--color-muted);
-  font-size: var(--text-14);
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.my-bookings-tab:hover {
-  color: var(--color-ink);
-}
-
-.my-bookings-tab--active {
-  border-bottom-color: var(--color-accent);
-  color: var(--color-accent-strong);
+/* The list sits inside the same card as the grid does, under the same two bands. */
+.my-bookings-body {
+  padding: 0 var(--s5) var(--s5);
 }
 
 .my-bookings-list {
@@ -1403,6 +1611,59 @@ html[data-room-rail='collapsed'] .room-rail:not(.room-rail--filter-active) .capa
   background: var(--color-hairline-soft);
 }
 
+/* Past bookings lose the card: the card is what marks a booking as still live, and ten of
+   them in a row is a wall with no shape. What replaces it is a month subhead and a hairline
+   between rows — the same information, given a spine (§9.2, D23). */
+.past-month {
+  margin-bottom: var(--s4);
+}
+
+.past-month__label {
+  margin: 0 0 var(--s1);
+  color: var(--color-faint);
+  font-size: var(--text-12);
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.past-list {
+  display: grid;
+  padding: 0;
+  list-style: none;
+  margin: 0;
+}
+
+.past-row {
+  display: grid;
+  gap: 2px;
+  padding: 10px 2px;
+  border-bottom: 1px solid var(--color-hairline);
+  color: inherit;
+  font-weight: 400;
+  text-decoration: none;
+}
+
+.past-row:hover .past-row__title {
+  color: var(--color-accent-strong);
+}
+
+.past-row__title {
+  overflow: hidden;
+  color: var(--color-ink-2);
+  font-size: var(--text-14);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.past-row__meta {
+  overflow: hidden;
+  color: var(--color-faint);
+  font-size: var(--text-12);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .my-bookings-load-more {
   display: grid;
   justify-items: start;
@@ -1437,18 +1698,10 @@ html[data-room-rail='collapsed'] .room-rail:not(.room-rail--filter-active) .capa
   background: var(--color-danger-soft);
 }
 
-/* Hidden above the breakpoint below: on a wide screen the grid's own horizontal scroll
-   already shows every day at once, so a "day view" switch would be a control with nothing to
-   do. */
-.day-view-controls {
-  display: none;
-}
-
-/* Below this width the heading's own flex row (title block + actions block) is wider than
-   the viewport itself, so it forced the whole `.schedule-main` scroller to pan sideways just
-   to read the room name — the grid, which is meant to be the thing that scrolls, was along
-   for the ride. Wrapping the row keeps the heading's own width at or under the viewport, so
-   only the grid below it needs the horizontal scrollbar (§9.3). */
+/* Below this width band two's own flex row (title block + controls) is wider than the
+   viewport itself, so it forced the whole `.app-main` scroller to pan sideways just to read
+   the room name — the grid, which is meant to be the thing that scrolls, was along for the
+   ride. Band two stacks; band one keeps its row and sheds instead (§9.2, §9.3). */
 @media (max-width: 640px) {
   /* The auth headline is the one page title that drops a step on a narrow screen: the card it
      sits in is 440px at most, and 36px of "Створення акаунту" wraps inside it. */
@@ -1457,29 +1710,90 @@ html[data-room-rail='collapsed'] .room-rail:not(.room-rail--filter-active) .capa
     line-height: var(--text-28--line-height);
   }
 
-  .schedule-page {
+  .app-page {
     padding: var(--s2);
   }
 
-  .schedule-heading {
+  .app-band {
+    gap: var(--s3);
+    padding: var(--s1) 2px var(--s2);
+  }
+
+  .app-band__identity {
+    gap: var(--s4);
+  }
+
+  .app-band__account {
+    gap: var(--s2);
+  }
+
+  /* The wordmark is the first thing to go: the tabs already say where the reader is, and the
+     account block on the right is the one thing that must survive at any width. */
+  .app-band__wordmark {
+    display: none;
+  }
+
+  .tabs {
+    gap: var(--s4);
+  }
+
+  .tab__long {
+    display: none;
+  }
+
+  .tab__short {
+    display: inline;
+  }
+
+  .account {
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .account__name {
+    min-width: 0;
+    flex: 0 1 auto;
+    font-size: var(--text-12);
+  }
+
+  .locale-switcher__long {
+    display: none;
+  }
+
+  .locale-switcher__short {
+    display: inline;
+  }
+
+  .page-band {
     flex-wrap: wrap;
     min-height: 0;
     align-items: flex-start;
     padding: var(--s3) var(--s4) var(--s2);
   }
 
-  .schedule-heading__info {
-    min-width: 0;
-  }
-
-  .schedule-heading h1 {
+  .page-band h1 {
     font-size: var(--text-20);
     line-height: var(--text-20--line-height);
   }
 
-  .schedule-heading__actions {
+  /* The switch and the segment share a row while they both fit — day view, where the label is
+     one weekday — and the segment drops to its own line in week view rather than shortening
+     "W32 · 3–9 Aug 2026" to nothing or clipping the arrows off the end of it. */
+  .page-band__controls {
     flex-wrap: wrap;
+    justify-content: space-between;
     width: 100%;
+  }
+
+  .view-switch {
+    display: inline-flex;
+  }
+
+  /* `max-width` is what lets the segment shrink at all: it caps the content-based minimum
+     that "W32 · 3–9 серп. 2026" would otherwise impose, and the label — the only part that
+     may give way — then truncates inside a segment that stays whole. */
+  .week-navigation {
+    max-width: 100%;
   }
 
   .week-navigation__label {
@@ -1490,34 +1804,35 @@ html[data-room-rail='collapsed'] .room-rail:not(.room-rail--filter-active) .capa
     min-width: 0;
   }
 
-  .day-view-controls {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--s2);
-    padding: 0 var(--s4);
-    margin-bottom: var(--s2);
+  .my-bookings-body {
+    padding: 0 var(--s4) var(--s4);
   }
 
-  .day-view-controls__nav {
-    display: flex;
-    align-items: center;
-    gap: var(--s2);
-  }
-
-  .day-view-controls__label {
-    min-width: 84px;
-    color: var(--color-ink);
-    font-size: var(--text-12);
-    text-align: center;
-  }
-
-  /* Day view: the grid drops its 7-column min-width and shows one column beside the sticky
-     time gutter. Each `.day-head`/`.schedule-day` is an unclassed `<div>` sibling in document
-     order (Mon..Sun after the one time column), so `:nth-of-type` addresses the same column
-     by position in both rows without the server needing to render anything differently. */
+  /* Day view: the grid drops its seven-column min-width and shows one column beside the
+     sticky time gutter. Each `.day-head`/`.schedule-day` is an unclassed `<div>` sibling in
+     document order (Mon..Sun after the one time column), so `:nth-of-type` addresses the same
+     column by position in both rows without the server rendering anything differently. */
   .schedule-grid-shell[data-view='day'] .schedule-grid {
     min-width: 0;
+  }
+
+  /* One day at a time means a weekend is a day like any other: it takes the full column and
+     puts its name and date back the way round they are read. */
+  .schedule-grid-shell[data-view='day'] .day-head--collapsed {
+    padding: 6px 10px 8px;
+  }
+
+  .schedule-grid-shell[data-view='day'] .day-head--collapsed strong {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
+  }
+
+  .schedule-grid-shell[data-view='day'] .day-head--collapsed > span {
+    margin-top: 4px;
+    writing-mode: horizontal-tb;
+    transform: none;
   }
 
   .schedule-grid-shell[data-view='day'] .schedule-grid__header,

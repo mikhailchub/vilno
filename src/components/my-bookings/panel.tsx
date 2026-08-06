@@ -31,6 +31,7 @@ interface Row {
   readonly roomName: string;
   readonly title: string;
   readonly dayLabel: string;
+  readonly monthLabel: string;
   readonly weekKey: string;
   readonly userTime: string;
   readonly cancelTarget: CancelTarget;
@@ -58,6 +59,7 @@ function toRow(item: MyBookingSummaryWire, userTimeZone: string, locale: Locale)
     roomName,
     title: item.title,
     dayLabel,
+    monthLabel: formatInZone(start, OFFICE_TZ, locale, 'monthYear'),
     weekKey: isoWeekKey(officeDateOf(start)),
     userTime: `${userStart}–${userEnd}`,
     cancelTarget: {
@@ -104,6 +106,19 @@ export function MyBookingsPanel({
         .filter((row): row is Row => row !== null),
     [items, userTimeZone, locale],
   );
+
+  // Past bookings arrive newest first and stay in that order; grouping only puts a subhead
+  // wherever the month changes, so ten rows read as two or three months rather than as a
+  // wall of identical cards (§9.2, D23).
+  const months = useMemo(() => {
+    const groups: { label: string; rows: Row[] }[] = [];
+    for (const row of rows) {
+      const current = groups.at(-1);
+      if (current !== undefined && current.label === row.monthLabel) current.rows.push(row);
+      else groups.push({ label: row.monthLabel, rows: [row] });
+    }
+    return groups;
+  }, [rows]);
 
   const loadMore = useCallback(async () => {
     if (cursor === null) return;
@@ -162,6 +177,25 @@ export function MyBookingsPanel({
     }
   }, [cancelTarget, push, dict]);
 
+  const loadMoreControl =
+    cursor === null ? null : (
+      <div className="my-bookings-load-more">
+        <button
+          className="ghost-button"
+          type="button"
+          onClick={() => void loadMore()}
+          disabled={loadingMore}
+        >
+          {loadingMore ? dict.myBookings.loadingMore : dict.myBookings.loadMore}
+        </button>
+        {loadMoreFailed ? (
+          <p className="form-error" role="alert">
+            {dict.myBookings.loadMoreFailed}
+          </p>
+        ) : null}
+      </div>
+    );
+
   return (
     <>
       {rows.length === 0 ? (
@@ -174,7 +208,7 @@ export function MyBookingsPanel({
             </a>
           ) : null}
         </div>
-      ) : (
+      ) : scope === 'upcoming' ? (
         <>
           <ul className="my-bookings-list">
             {rows.map((row) => (
@@ -194,36 +228,47 @@ export function MyBookingsPanel({
                     {row.roomName} · {row.dayLabel} · {row.userTime}
                   </span>
                 </a>
-                {scope === 'upcoming' ? (
-                  <button
-                    className="ghost-button"
-                    type="button"
-                    onClick={() => openCancel(row.cancelTarget)}
-                  >
-                    {dict.myBookings.cancel}
-                  </button>
-                ) : null}
+                <button
+                  className="ghost-button"
+                  type="button"
+                  onClick={() => openCancel(row.cancelTarget)}
+                >
+                  {dict.myBookings.cancel}
+                </button>
               </li>
             ))}
           </ul>
-
-          {cursor === null ? null : (
-            <div className="my-bookings-load-more">
-              <button
-                className="ghost-button"
-                type="button"
-                onClick={() => void loadMore()}
-                disabled={loadingMore}
-              >
-                {loadingMore ? dict.myBookings.loadingMore : dict.myBookings.loadMore}
-              </button>
-              {loadMoreFailed ? (
-                <p className="form-error" role="alert">
-                  {dict.myBookings.loadMoreFailed}
-                </p>
-              ) : null}
-            </div>
-          )}
+          {loadMoreControl}
+        </>
+      ) : (
+        <>
+          {months.map((month) => (
+            <section className="past-month" key={month.label}>
+              <h2 className="past-month__label tabular">{month.label}</h2>
+              <ul className="past-list">
+                {month.rows.map((row) => (
+                  <li key={row.id}>
+                    <a
+                      className="past-row"
+                      href={`/rooms/${row.roomId}?week=${row.weekKey}`}
+                      aria-label={dict.myBookings.rowLabel(
+                        row.title,
+                        row.roomName,
+                        row.dayLabel,
+                        row.userTime,
+                      )}
+                    >
+                      <span className="past-row__title">{row.title}</span>
+                      <span className="past-row__meta tabular">
+                        {row.roomName} · {row.dayLabel} · {row.userTime}
+                      </span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+          {loadMoreControl}
         </>
       )}
 

@@ -1,23 +1,30 @@
 import type { ReactNode } from 'react';
 
-import { LocaleSwitcher } from '@/components/locale-switcher';
+import { AppHeader } from '@/components/app-header';
 import { MyBookingsPanel } from '@/components/my-bookings/panel';
 import { MyBookingsErrorState, RowsSkeleton } from '@/components/my-bookings/states';
+import { RoomRail } from '@/components/schedule/room-rail';
 import { TimezoneSync } from '@/components/timezone-sync';
 import { MY_BOOKINGS_PAGE_SIZE_DEFAULT } from '@/contracts/limits';
 import { MY_BOOKINGS_SCOPES, type MyBookingsScope } from '@/contracts/my-bookings';
+import { minimumCapacitySchema } from '@/contracts/rooms';
 import type { Locale } from '@/domain/time';
 import { getDictionary } from '@/i18n';
 import { requirePageUser } from '@/server/http/require-user';
 import { resolveLocale } from '@/server/locale';
 import { listMyBookings } from '@/server/services/bookings';
+import { listRooms } from '@/server/services/rooms';
 import { resolveUserTimeZone } from '@/server/timezone';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
 type MyBookingsPageProps = {
-  searchParams: Promise<{ tab?: string | string[]; tz?: string | string[] }>;
+  searchParams: Promise<{
+    minCapacity?: string | string[];
+    tab?: string | string[];
+    tz?: string | string[];
+  }>;
 };
 
 function parseScope(value: string | string[] | undefined): MyBookingsScope {
@@ -71,41 +78,60 @@ export default async function MyBookingsPage({ searchParams }: MyBookingsPagePro
   const locale = await resolveLocale();
   const dict = getDictionary(locale);
 
+  // The same shell as the schedule, so this stops being a second application (§9.2, D5): the
+  // rail is the same list of rooms, and every room in it is one click from here.
+  const capacity = minimumCapacitySchema.safeParse(query.minCapacity);
+  const minCapacity = capacity.success ? capacity.data : undefined;
+  const allRooms = await listRooms(actor);
+  const visibleRooms =
+    minCapacity === undefined ? allRooms : await listRooms(actor, { minCapacity });
+
   return (
-    <main className="my-bookings-page" key={timeZone ?? 'timezone-bootstrap'}>
+    <main className="app-page" key={timeZone ?? 'timezone-bootstrap'}>
       <TimezoneSync resolved={timeZone} />
+      <AppHeader locale={locale} userName={actor.name} active="my-bookings" />
+      <section className="app-shell">
+        <RoomRail
+          rooms={visibleRooms}
+          totalRooms={allRooms.length}
+          minCapacity={minCapacity}
+          tzQuery={typeof query.tz === 'string' ? query.tz : undefined}
+          filterPath="/my-bookings"
+          filterParams={{ tab: scope }}
+          locale={locale}
+        />
+        <div className="app-main">
+          <header className="page-band">
+            <div className="page-band__info">
+              <p className="eyebrow">{dict.myBookings.eyebrow}</p>
+              <div className="page-band__title">
+                <h1>{dict.myBookings.title}</h1>
+              </div>
+            </div>
+          </header>
 
-      <header className="my-bookings-heading">
-        <div>
-          <p className="eyebrow">{dict.myBookings.eyebrow}</p>
-          <h1>{dict.myBookings.title}</h1>
+          <div className="my-bookings-body">
+            <nav className="tabs tabs--underlined" aria-label={dict.myBookings.tabsLabel}>
+              {MY_BOOKINGS_SCOPES.map((candidate) => (
+                <a
+                  key={candidate}
+                  className={`tab${candidate === scope ? ' tab--active' : ''}`}
+                  href={`/my-bookings?tab=${candidate}`}
+                  aria-current={candidate === scope ? 'page' : undefined}
+                >
+                  {dict.myBookings.tabLabel(candidate)}
+                </a>
+              ))}
+            </nav>
+
+            {timeZone === null ? (
+              <RowsSkeleton locale={locale} />
+            ) : (
+              await myBookingsList({ actor, scope, userTimeZone: timeZone, locale })
+            )}
+          </div>
         </div>
-        <div className="my-bookings-heading__actions">
-          <LocaleSwitcher locale={locale} />
-          <a className="ghost-button" href="/dashboard">
-            {dict.myBookings.backToSchedule}
-          </a>
-        </div>
-      </header>
-
-      <nav className="my-bookings-tabs" aria-label={dict.myBookings.tabsLabel}>
-        {MY_BOOKINGS_SCOPES.map((candidate) => (
-          <a
-            key={candidate}
-            className={`my-bookings-tab${candidate === scope ? ' my-bookings-tab--active' : ''}`}
-            href={`/my-bookings?tab=${candidate}`}
-            aria-current={candidate === scope ? 'page' : undefined}
-          >
-            {dict.myBookings.tabLabel(candidate)}
-          </a>
-        ))}
-      </nav>
-
-      {timeZone === null ? (
-        <RowsSkeleton locale={locale} />
-      ) : (
-        await myBookingsList({ actor, scope, userTimeZone: timeZone, locale })
-      )}
+      </section>
     </main>
   );
 }

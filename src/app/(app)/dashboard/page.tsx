@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation';
 
+import { AppHeader } from '@/components/app-header';
 import { getDictionary } from '@/i18n';
 import { requirePageUser } from '@/server/http/require-user';
 import { resolveLocale } from '@/server/locale';
@@ -22,11 +23,17 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
     redirect(`/rooms/${firstRoom.id}${query}`);
   }
 
-  const dict = getDictionary(await resolveLocale());
+  // Reached only when the office has no rooms at all. It is still an authenticated screen,
+  // so it still says who is signed in and still offers the way out (§9.2, D17).
+  const locale = await resolveLocale();
+  const dict = getDictionary(locale);
   return (
-    <main className="dashboard-shell">
-      <p className="eyebrow">{dict.schedule.roomsUnavailable}</p>
-      <h1>{dict.schedule.noConfiguredRooms}</h1>
-    </main>
+    <>
+      <AppHeader locale={locale} userName={actor.name} active="schedule" />
+      <main className="dashboard-shell">
+        <p className="eyebrow">{dict.schedule.roomsUnavailable}</p>
+        <h1>{dict.schedule.noConfiguredRooms}</h1>
+      </main>
+    </>
   );
 }

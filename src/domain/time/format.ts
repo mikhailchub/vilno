@@ -2,7 +2,7 @@ import { DateTime, IANAZone } from 'luxon';
 
 export type Locale = 'en' | 'uk';
 
-export type Fmt = 'time' | 'date' | 'dateTime' | 'weekday' | 'numericDate';
+export type Fmt = 'time' | 'date' | 'dateTime' | 'weekday' | 'numericDate' | 'monthYear';
 
 // 'en' maps to en-GB deliberately: the office runs on a 24-hour clock and the grid axis is
 // 24-hour for everyone, so a 12-hour AM/PM rendering would clash with the surrounding UI.
@@ -14,6 +14,9 @@ const FMT_PATTERN: Record<Fmt, string> = {
   dateTime: 'ccc d LLL, HH:mm',
   weekday: 'ccc',
   numericDate: 'dd.MM',
+  // Standalone month name, so Ukrainian reads "серпень 2026" and not the genitive a full
+  // date would put it in. The subhead over a month of past bookings is the only user.
+  monthYear: 'LLLL yyyy',
 };
 
 export function formatInZone(instant: Date, tz: string, locale: Locale, fmt: Fmt): string {

@@ -28,8 +28,17 @@ export const en = {
     INTERNAL_ERROR: 'Something went wrong on our side.',
   } satisfies Record<ErrorCode, string>,
 
+  // Band one of the header, identical on every authenticated screen. The product has exactly
+  // two destinations and they are tabs, so these labels carry the same weight as each other
+  // and none of them may wrap: under 640px the second one shortens instead (§9.2).
   common: {
     language: 'Language',
+    navigation: 'Destinations',
+    schedule: 'Schedule',
+    myBookings: 'My bookings',
+    myBookingsShort: 'Bookings',
+    signOut: 'Sign out',
+    signingOut: 'Signing out…',
   },
 
   // An eyebrow is a label, not a sentence: uppercase type tracked at 0.12em stops being
@@ -140,7 +149,11 @@ export const en = {
     cancelableBookingLabel: (title: string, start: string, end: string) =>
       `${title}, your booking, ${start} to ${end}. Press to cancel.`,
     shiftedDayLabel: (shift: -1 | 1): string => (shift > 0 ? 'plus one day' : 'minus one day'),
-    myBookings: 'My bookings',
+    // The segmented switch shows one word per segment; the longer form is what assistive
+    // technology reads, since "Day" on its own says nothing about what it switches.
+    viewSwitch: 'Grid view',
+    viewWeek: 'Week',
+    viewDay: 'Day',
     dayViewToggle: 'Day view',
     weekViewToggle: 'Week view',
     previousDay: 'Previous day',
@@ -150,7 +163,6 @@ export const en = {
   myBookings: {
     eyebrow: 'Your bookings',
     title: 'My bookings',
-    backToSchedule: 'Back to schedule',
     tabsLabel: 'Booking sections',
     tabLabel: (scope: MyBookingsScope): string => (scope === 'upcoming' ? 'Upcoming' : 'Past'),
     loadingRows: 'Loading your bookings',

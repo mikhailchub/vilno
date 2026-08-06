@@ -1,11 +1,13 @@
 import {
   addOfficeDays,
+  formatInZone,
   formatWeekRange,
   isoWeekKey,
   nowUtc,
   officeDateOf,
   officeMinuteOf,
   OFFICE_TZ,
+  toOfficeLocal,
   WORK_START_MIN,
   weekHasOffsetSplit,
   zoneOffsetLabel,
@@ -52,40 +54,54 @@ export function WeekNavigation({
   const range = formatWeekRange(weekStartInstant(first), weekStartInstant(last), OFFICE_TZ, locale);
   const baseQuery = { tzQuery, minCapacity };
 
+  // One bordered segment rather than four loose controls: everything that moves time is the
+  // same instrument, and the dividers inside it say so (§9.2, "Header · two bands").
   return (
-    <div className="week-controls">
-      <nav className="week-navigation" aria-label={dict.schedule.calendarNavigation}>
-        <a
-          className="icon-button"
-          href={roomWeekHref(roomId, isoWeekKey(addOfficeDays(first, -7)), baseQuery)}
-          aria-label={dict.schedule.previousWeek}
-        >
-          ‹
-        </a>
-        <span className="week-navigation__label tabular">
-          {dict.schedule.weekLabel(week.slice(5), range)}
-        </span>
-        <a
-          className="icon-button"
-          href={roomWeekHref(roomId, isoWeekKey(addOfficeDays(first, 7)), baseQuery)}
-          aria-label={dict.schedule.nextWeek}
-        >
-          ›
-        </a>
-        <a
-          className="week-navigation__today"
-          href={roomWeekHref(roomId, null, baseQuery)}
-          aria-current={week === todayWeek ? 'date' : undefined}
-        >
-          {dict.schedule.thisWeek}
-        </a>
-      </nav>
-    </div>
+    <nav className="week-navigation" aria-label={dict.schedule.calendarNavigation}>
+      <a
+        className="week-navigation__step"
+        href={roomWeekHref(roomId, isoWeekKey(addOfficeDays(first, -7)), baseQuery)}
+        aria-label={dict.schedule.previousWeek}
+      >
+        ‹
+      </a>
+      <span className="week-navigation__label tabular">
+        {dict.schedule.weekLabel(week.slice(5), range)}
+      </span>
+      <a
+        className="week-navigation__step"
+        href={roomWeekHref(roomId, isoWeekKey(addOfficeDays(first, 7)), baseQuery)}
+        aria-label={dict.schedule.nextWeek}
+      >
+        ›
+      </a>
+      <a
+        className="week-navigation__today"
+        href={roomWeekHref(roomId, null, baseQuery)}
+        aria-current={week === todayWeek ? 'date' : undefined}
+      >
+        {dict.schedule.thisWeek}
+      </a>
+    </nav>
   );
 }
 
 function weekStartInstant(date: OfficeDate): Date {
   return officeMinuteOf(date, WORK_START_MIN);
+}
+
+/**
+ * `Mon 03.08` for each column of the visible week, in office time. The header needs these
+ * for the day stepper even when the grid itself could not be loaded, so they are derived
+ * from the week's office dates rather than from anything the schedule query returned.
+ */
+export function officeDayLabels(days: readonly OfficeDate[], locale: Locale): string[] {
+  const dict = getDictionary(locale);
+  return days.map((date) => {
+    const instant = weekStartInstant(date);
+    const dayName = dict.schedule.dayName(toOfficeLocal(instant).weekday);
+    return `${dayName} ${formatInZone(instant, OFFICE_TZ, locale, 'numericDate')}`;
+  });
 }
 
 export function TimeZoneBanner({

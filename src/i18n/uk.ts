@@ -27,6 +27,12 @@ export const uk: Dictionary = {
 
   common: {
     language: 'Мова',
+    navigation: 'Розділи',
+    schedule: 'Розклад',
+    myBookings: 'Мої бронювання',
+    myBookingsShort: 'Бронювання',
+    signOut: 'Вийти',
+    signingOut: 'Вихід…',
   },
 
   home: {
@@ -127,7 +133,9 @@ export const uk: Dictionary = {
     cancelableBookingLabel: (title, start, end) =>
       `${title}, ваше бронювання, з ${start} до ${end}. Натисніть, щоб скасувати.`,
     shiftedDayLabel: (shift) => (shift > 0 ? 'плюс один день' : 'мінус один день'),
-    myBookings: 'Мої бронювання',
+    viewSwitch: 'Вигляд сітки',
+    viewWeek: 'Тиждень',
+    viewDay: 'День',
     dayViewToggle: 'Вигляд дня',
     weekViewToggle: 'Вигляд тижня',
     previousDay: 'Попередній день',
@@ -137,7 +145,6 @@ export const uk: Dictionary = {
   myBookings: {
     eyebrow: 'Ваші бронювання',
     title: 'Мої бронювання',
-    backToSchedule: 'До розкладу',
     tabsLabel: 'Розділи бронювань',
     tabLabel: (scope) => (scope === 'upcoming' ? 'Майбутні' : 'Минулі'),
     loadingRows: 'Завантажуємо ваші бронювання',

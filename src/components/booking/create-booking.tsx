@@ -326,6 +326,17 @@ function CreateBookingDialog({
   const fieldError = (field: string) =>
     failure !== null && failure.field === field ? failure.message : null;
 
+  // The limit is silent until it bites, so it announces itself over the last fifth of the
+  // field and turns danger once typing has actually stopped (§9.2, D16).
+  const showCounter = title.length >= Math.ceil(TITLE_MAX_LENGTH * 0.8);
+  const titleDescribedBy =
+    [
+      showCounter ? `${headingId}-counter` : null,
+      fieldError('title') === null ? null : `${headingId}-title`,
+    ]
+      .filter((id): id is string => id !== null)
+      .join(' ') || undefined;
+
   return (
     <div className="dialog-backdrop" onKeyDown={keepFocus}>
       <div
@@ -336,11 +347,43 @@ function CreateBookingDialog({
         ref={dialogRef}
       >
         <h2 id={headingId}>{dict.dialogTitle}</h2>
-        <p className="dialog__room">
-          {dict.room}: <strong>{roomName}</strong>
+        {/* The whole draft in one line, so a mis-click is visible without reading three
+            controls: the click already chose the room, the day and both ends. */}
+        <p className="dialog__draft tabular">
+          {roomName} · {day.label} · {startSlot.startLabel}–{endSlot.endLabel}
         </p>
 
         <form className="dialog-form" onSubmit={submit} noValidate>
+          {/* Title first, and so the focus lands on it: it is the only value the user has to
+              supply. Day and time are answers the click already gave and sit below it as
+              detail to confirm (§9.2, D15). */}
+          <label className="dialog-field">
+            {dict.title}
+            <input
+              type="text"
+              value={title}
+              onChange={(event) => setTitle(event.target.value)}
+              placeholder={dict.titlePlaceholder}
+              maxLength={TITLE_MAX_LENGTH}
+              disabled={pending}
+              ref={titleRef}
+              aria-describedby={titleDescribedBy}
+            />
+            {showCounter ? (
+              <span
+                className={`field-counter tabular${title.length >= TITLE_MAX_LENGTH ? ' field-counter--full' : ''}`}
+                id={`${headingId}-counter`}
+              >
+                {title.length}/{TITLE_MAX_LENGTH}
+              </span>
+            ) : null}
+            {fieldError('title') === null ? null : (
+              <span className="field-error" id={`${headingId}-title`}>
+                {fieldError('title')}
+              </span>
+            )}
+          </label>
+
           <label className="dialog-field">
             {dict.day}
             <select
@@ -408,25 +451,6 @@ function CreateBookingDialog({
               )}
             </label>
           </div>
-
-          <label className="dialog-field">
-            {dict.title}
-            <input
-              type="text"
-              value={title}
-              onChange={(event) => setTitle(event.target.value)}
-              placeholder={dict.titlePlaceholder}
-              maxLength={TITLE_MAX_LENGTH}
-              disabled={pending}
-              ref={titleRef}
-              aria-describedby={fieldError('title') === null ? undefined : `${headingId}-title`}
-            />
-            {fieldError('title') === null ? null : (
-              <span className="field-error" id={`${headingId}-title`}>
-                {fieldError('title')}
-              </span>
-            )}
-          </label>
 
           {fieldError('form') === null ? null : (
             <p className="form-error" role="alert" tabIndex={-1} ref={alertRef}>

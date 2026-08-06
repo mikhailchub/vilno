@@ -1,13 +1,25 @@
 import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
 
-import { LocaleSwitcher } from '@/components/locale-switcher';
+import { AppHeader } from '@/components/app-header';
 import { RoomRail } from '@/components/schedule/room-rail';
-import { TimeZoneBanner, WeekNavigation } from '@/components/schedule/week-navigation';
+import { ScheduleView } from '@/components/schedule/schedule-view';
+import {
+  officeDayLabels,
+  TimeZoneBanner,
+  WeekNavigation,
+} from '@/components/schedule/week-navigation';
 import { GridSkeleton, ScheduleErrorState, WeekGrid } from '@/components/schedule/week-grid';
 import { TimezoneSync } from '@/components/timezone-sync';
 import { minimumCapacitySchema } from '@/contracts/rooms';
-import { nowUtc, officeWeek, parseIsoWeekKey, weekRange, type Locale } from '@/domain/time';
+import {
+  nowUtc,
+  officeDateOf,
+  officeWeek,
+  parseIsoWeekKey,
+  weekRange,
+  type Locale,
+} from '@/domain/time';
 import { getDictionary, localizedRoomName } from '@/i18n';
 import { requirePageUser } from '@/server/http/require-user';
 import { resolveLocale } from '@/server/locale';
@@ -83,51 +95,66 @@ export default async function RoomPage({ params, searchParams }: RoomPageProps) 
     minCapacity === undefined ? allRooms : await listRooms(actor, { minCapacity });
   const requestedWeek = typeof query.week === 'string' ? parseIsoWeekKey(query.week) : null;
   const days = officeWeek(requestedWeek ?? nowUtc());
+  const weekQuery = typeof query.week === 'string' ? query.week : undefined;
+  const tzQuery = typeof query.tz === 'string' ? query.tz : undefined;
+
+  // Which column the day stepper opens on: today when the viewed week holds it, and the
+  // week's own Monday otherwise. Both are office dates, decided here rather than by a
+  // browser clock (§6.1).
+  const todayIndex = days.indexOf(officeDateOf(nowUtc()));
 
   return (
-    <main className="schedule-page" key={timeZone ?? 'timezone-bootstrap'}>
+    <main className="app-page" key={timeZone ?? 'timezone-bootstrap'}>
       <TimezoneSync resolved={timeZone} />
-      <section className="schedule-shell">
+      <AppHeader
+        locale={locale}
+        userName={actor.name}
+        active="schedule"
+        scheduleHref={`/rooms/${activeRoom.id}`}
+      />
+      <section className="app-shell">
         <RoomRail
           rooms={visibleRooms}
           totalRooms={allRooms.length}
           activeRoomId={activeRoom.id}
           minCapacity={minCapacity}
-          weekQuery={typeof query.week === 'string' ? query.week : undefined}
-          tzQuery={typeof query.tz === 'string' ? query.tz : undefined}
+          weekQuery={weekQuery}
+          tzQuery={tzQuery}
+          filterPath={`/rooms/${activeRoom.id}`}
           locale={locale}
         />
-        <div className="schedule-main">
-          <header className="schedule-heading">
-            <div className="schedule-heading__info">
-              <div className="schedule-heading__title">
-                <h1>{localizedRoomName(activeRoom, locale)}</h1>
-                <span className="tabular">
-                  {dict.schedule.roomMeta(activeRoom.floor, activeRoom.capacity)}
-                </span>
-              </div>
-              <TimeZoneBanner days={days} userTimeZone={timeZone} locale={locale} />
-            </div>
-            <div className="schedule-heading__actions">
-              <LocaleSwitcher locale={locale} />
-              <a className="text-button" href="/my-bookings">
-                {dict.schedule.myBookings}
-              </a>
+        <div className="app-main">
+          <ScheduleView
+            dayLabels={officeDayLabels(days, locale)}
+            initialDayIndex={todayIndex >= 0 ? todayIndex : 0}
+            locale={locale}
+            info={
+              <>
+                <div className="page-band__title">
+                  <h1>{localizedRoomName(activeRoom, locale)}</h1>
+                  <span className="tabular">
+                    {dict.schedule.roomMeta(activeRoom.floor, activeRoom.capacity)}
+                  </span>
+                </div>
+                <TimeZoneBanner days={days} userTimeZone={timeZone} locale={locale} />
+              </>
+            }
+            weekNavigation={
               <WeekNavigation
                 roomId={activeRoom.id}
                 days={days}
-                tzQuery={typeof query.tz === 'string' ? query.tz : undefined}
+                tzQuery={tzQuery}
                 minCapacity={minCapacity}
                 locale={locale}
               />
-            </div>
-          </header>
-
-          {timeZone === null ? (
-            <GridSkeleton locale={locale} />
-          ) : (
-            await scheduleGrid({ actor, room: activeRoom, days, userTimeZone: timeZone, locale })
-          )}
+            }
+          >
+            {timeZone === null ? (
+              <GridSkeleton locale={locale} />
+            ) : (
+              await scheduleGrid({ actor, room: activeRoom, days, userTimeZone: timeZone, locale })
+            )}
+          </ScheduleView>
         </div>
       </section>
     </main>

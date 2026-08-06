@@ -15,10 +15,15 @@ const NARROW_VIEWPORT_QUERY = '(max-width: 640px)';
 type RoomRailProps = {
   rooms: readonly Room[];
   totalRooms: number;
-  activeRoomId: string;
+  /** Absent on /my-bookings, which is in the same shell but is not about one room. */
+  activeRoomId?: string;
   minCapacity?: number;
   weekQuery?: string;
   tzQuery?: string;
+  /** Where changing the capacity filter lands: the reader stays on the page they are on. */
+  filterPath: string;
+  /** Query the filtered page keeps beyond week and tz, such as the /my-bookings tab. */
+  filterParams?: Readonly<Record<string, string>>;
   locale: Locale;
 };
 
@@ -41,21 +46,29 @@ function roomHref(roomId: string, query: RoomRailProps): string {
 }
 
 export function RoomRail(props: RoomRailProps) {
-  const { rooms, totalRooms, activeRoomId, minCapacity, weekQuery, tzQuery, locale } = props;
+  const {
+    rooms,
+    totalRooms,
+    activeRoomId,
+    minCapacity,
+    weekQuery,
+    tzQuery,
+    filterPath,
+    filterParams,
+    locale,
+  } = props;
   const dict = getDictionary(locale);
   const [collapsedPreference, setCollapsedPreference] = useState(false);
   const filterActive = minCapacity !== undefined;
   const collapsed = filterActive ? false : collapsedPreference;
 
   useLayoutEffect(() => {
-    const storedValue = localStorage.getItem(STORAGE_KEY);
-    // A phone screen has no room to spare for an open rail, so a first-ever visit there
-    // starts collapsed; any preference the user has actually chosen — on this device or a
-    // wide one synced through the same storage — always wins over the viewport guess.
-    const collapsed =
-      storedValue === null
-        ? window.matchMedia(NARROW_VIEWPORT_QUERY).matches
-        : storedValue === 'true';
+    // A phone has no width to spare for a 250px list of room names beside the grid, so under
+    // 640px the rail always starts collapsed — the stored preference is a wide-screen fact
+    // and is neither read nor written here (§9.2, D19). Expanding stays available; it is
+    // simply the reader's own act each time rather than something carried over from a laptop.
+    const narrow = window.matchMedia(NARROW_VIEWPORT_QUERY).matches;
+    const collapsed = narrow || localStorage.getItem(STORAGE_KEY) === 'true';
     setCollapsedPreference(collapsed);
     if (collapsed) document.documentElement.dataset.roomRail = COLLAPSED_ATTRIBUTE;
     else delete document.documentElement.dataset.roomRail;
@@ -65,7 +78,9 @@ export function RoomRail(props: RoomRailProps) {
     if (filterActive) return;
     setCollapsedPreference((current) => {
       const next = !current;
-      localStorage.setItem(STORAGE_KEY, String(next));
+      if (!window.matchMedia(NARROW_VIEWPORT_QUERY).matches) {
+        localStorage.setItem(STORAGE_KEY, String(next));
+      }
       if (next) document.documentElement.dataset.roomRail = COLLAPSED_ATTRIBUTE;
       else delete document.documentElement.dataset.roomRail;
       return next;
@@ -74,10 +89,11 @@ export function RoomRail(props: RoomRailProps) {
 
   function setCapacity(value: string) {
     const next = roomSearchParams({ weekQuery, tzQuery, minCapacity });
+    for (const [key, param] of Object.entries(filterParams ?? {})) next.set(key, param);
     if (value === '') next.delete('minCapacity');
     else next.set('minCapacity', value);
     const query = next.toString();
-    window.location.assign(`/rooms/${activeRoomId}${query.length > 0 ? `?${query}` : ''}`);
+    window.location.assign(`${filterPath}${query.length > 0 ? `?${query}` : ''}`);
   }
 
   return (
