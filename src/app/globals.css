@@ -628,8 +628,6 @@ select {
   border: 0;
   color: var(--color-muted);
   background: transparent;
-  font-family: var(--font-mono);
-  font-size: var(--text-14);
   cursor: pointer;
   place-items: center;
   text-decoration: none;
@@ -1121,16 +1119,15 @@ html[data-room-rail='collapsed'] .room-rail:not(.room-rail--filter-active) .capa
   cursor: pointer;
 }
 
-.schedule-slot--open::after {
+/* `inset: 0` with `margin: auto` centres the glyph without a transform, so it lands on whole
+   pixels in a 28px cell and its strokes stay one weight with the rest of the set. */
+.schedule-slot__plus {
   position: absolute;
   z-index: 0;
-  display: grid;
-  content: '+';
   color: var(--color-accent);
-  font-size: var(--text-14);
   inset: 0;
+  margin: auto;
   opacity: 0;
-  place-items: center;
 }
 
 .schedule-slot--open:hover,
@@ -1138,8 +1135,8 @@ html[data-room-rail='collapsed'] .room-rail:not(.room-rail--filter-active) .capa
   background: var(--color-accent-wash);
 }
 
-.schedule-slot--open:hover::after,
-.schedule-slot--open:focus-visible::after {
+.schedule-slot--open:hover .schedule-slot__plus,
+.schedule-slot--open:focus-visible .schedule-slot__plus {
   opacity: 1;
 }
 

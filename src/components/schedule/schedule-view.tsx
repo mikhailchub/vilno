@@ -2,6 +2,7 @@
 
 import { useLayoutEffect, useState, type ReactNode } from 'react';
 
+import { Icon } from '@/components/ui/icon';
 import type { Locale } from '@/domain/time';
 import { getDictionary } from '@/i18n';
 
@@ -90,7 +91,7 @@ export function ScheduleView({
                 disabled={activeDay === 0}
                 aria-label={dict.previousDay}
               >
-                ‹
+                <Icon name="chevron-left" />
               </button>
               <span className="week-navigation__label tabular">{dayLabels[activeDay] ?? ''}</span>
               <button
@@ -100,7 +101,7 @@ export function ScheduleView({
                 disabled={activeDay >= dayLabels.length - 1}
                 aria-label={dict.nextDay}
               >
-                ›
+                <Icon name="chevron-right" />
               </button>
             </div>
           ) : (
