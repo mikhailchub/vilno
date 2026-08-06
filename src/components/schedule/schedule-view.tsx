@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useState, type ReactNode } from 'react';
 
 import type { Locale } from '@/domain/time';
 import { getDictionary } from '@/i18n';
@@ -38,14 +38,15 @@ export function ScheduleView({
   const [view, setView] = useState<ViewMode>('week');
   const [activeDay, setActiveDay] = useState(initialDayIndex);
 
-  // The switch exists only under 640px, so a window that grows past the breakpoint takes the
-  // week back with it rather than stranding a one-column grid on a desktop with no control
-  // to leave it. The choice is not carried across the breakpoint in either direction.
-  useEffect(() => {
+  // Day is what a phone opens on and Week is what a desktop opens on (§9.3). The server
+  // cannot know which it is rendering for, so the answer is settled here, before the first
+  // paint after hydration, and settled again whenever the viewport crosses 640px: the choice
+  // is not carried across that boundary in either direction. It is what keeps a one-column
+  // grid off a desktop that has no switch to leave it with, and a reader who prefers Week on
+  // a phone keeps it for as long as the viewport stays narrow.
+  useLayoutEffect(() => {
     const narrow = window.matchMedia(NARROW_VIEWPORT_QUERY);
-    const sync = () => {
-      if (!narrow.matches) setView('week');
-    };
+    const sync = () => setView(narrow.matches ? 'day' : 'week');
     sync();
     narrow.addEventListener('change', sync);
     return () => narrow.removeEventListener('change', sync);

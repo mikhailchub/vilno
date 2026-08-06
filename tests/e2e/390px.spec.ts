@@ -52,20 +52,17 @@ test.describe('390px viewport', () => {
     await expect(ownBooking).toHaveClass(/booking-card--own/);
     await expect(otherBooking).not.toHaveClass(/booking-card--own/);
 
-    // Week view (the default): every day is present in the DOM for the sticky-time-column
-    // horizontal scroll, even though only one screenful is visible at a time.
-    await expect(page.locator('.day-head')).toHaveCount(7);
+    // A phone opens on the day, not on the week (§9.3). Every column is still in the DOM —
+    // the switch reveals one of seven that the server already rendered, rather than asking
+    // for a different grid — and exactly one of them is on screen.
     const shell = page.locator('.schedule-grid-shell');
-    await expect(shell).toHaveAttribute('data-view', 'week');
-
-    // The day-view switch: hides six of the seven columns via CSS rather than re-rendering,
-    // so the grid fits the viewport with no horizontal scroll left to do.
-    await page.getByRole('button', { name: 'Day view' }).click();
     await expect(shell).toHaveAttribute('data-view', 'day');
+    await expect(page.locator('.day-head')).toHaveCount(7);
     await expect(page.locator('.day-head:visible')).toHaveCount(1);
     await expect(page.locator('.schedule-day:visible')).toHaveCount(1);
     expect(await documentFitsViewport(page)).toBe(true);
 
+    // The stepper moves by one day, and one day is still all that is shown.
     const activeDayBefore = await shell.getAttribute('data-active-day');
     await page.getByRole('button', { name: 'Next day' }).click();
     await expect(shell).not.toHaveAttribute('data-active-day', activeDayBefore ?? '');
@@ -74,10 +71,17 @@ test.describe('390px viewport', () => {
     await page.getByRole('button', { name: 'Previous day' }).click();
     await expect(shell).toHaveAttribute('data-active-day', activeDayBefore ?? '');
 
-    // Back to week view leaves the grid exactly as it was: still no page-level overflow.
+    // Week is kept for a reader who would rather pan sideways: seven columns again, and the
+    // page still does not scroll — the grid inside the card is what carries the overflow.
     await page.getByRole('button', { name: 'Week view' }).click();
     await expect(shell).toHaveAttribute('data-view', 'week');
-    await expect(page.locator('.day-head')).toHaveCount(7);
+    await expect(page.locator('.day-head:visible')).toHaveCount(7);
+    expect(await documentFitsViewport(page)).toBe(true);
+
+    // And back, because the switch is the reader's and not a one-way door.
+    await page.getByRole('button', { name: 'Day view' }).click();
+    await expect(shell).toHaveAttribute('data-view', 'day');
+    await expect(page.locator('.day-head:visible')).toHaveCount(1);
     expect(await documentFitsViewport(page)).toBe(true);
 
     expect(consoleProblems).toEqual([]);
