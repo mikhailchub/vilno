@@ -62,16 +62,25 @@ export function RoomRail(props: RoomRailProps) {
   const filterActive = minCapacity !== undefined;
   const collapsed = filterActive ? false : collapsedPreference;
 
+  // A phone has no width to spare for a 250px list of room names beside the grid, so under
+  // 640px the rail is collapsed — the stored preference is a wide-screen fact, neither read
+  // nor written there (§9.2, D19). Expanding stays available; it is simply the reader's own
+  // act each time rather than something carried over from a laptop.
+  //
+  // The breakpoint is watched, not sampled once: a window dragged narrow has no more room
+  // for the rail than a phone does, and one dragged wide again is back where the stored
+  // preference applies. Same rule as the week/day switch, which crosses the same boundary.
   useLayoutEffect(() => {
-    // A phone has no width to spare for a 250px list of room names beside the grid, so under
-    // 640px the rail always starts collapsed — the stored preference is a wide-screen fact
-    // and is neither read nor written here (§9.2, D19). Expanding stays available; it is
-    // simply the reader's own act each time rather than something carried over from a laptop.
-    const narrow = window.matchMedia(NARROW_VIEWPORT_QUERY).matches;
-    const collapsed = narrow || localStorage.getItem(STORAGE_KEY) === 'true';
-    setCollapsedPreference(collapsed);
-    if (collapsed) document.documentElement.dataset.roomRail = COLLAPSED_ATTRIBUTE;
-    else delete document.documentElement.dataset.roomRail;
+    const narrow = window.matchMedia(NARROW_VIEWPORT_QUERY);
+    const sync = () => {
+      const collapsed = narrow.matches || localStorage.getItem(STORAGE_KEY) === 'true';
+      setCollapsedPreference(collapsed);
+      if (collapsed) document.documentElement.dataset.roomRail = COLLAPSED_ATTRIBUTE;
+      else delete document.documentElement.dataset.roomRail;
+    };
+    sync();
+    narrow.addEventListener('change', sync);
+    return () => narrow.removeEventListener('change', sync);
   }, []);
 
   function toggleCollapsed() {

@@ -86,4 +86,32 @@ test.describe('390px viewport', () => {
 
     expect(consoleProblems).toEqual([]);
   });
+
+  // Both defaults belong to the width, not to the page load: a window dragged across 640px
+  // has to answer for itself, or a rail expanded on a laptop arrives on a phone still 250px
+  // wide and the grid is a sliver again — the defect §9.3 asks about in the first place.
+  test('the width decides the rail and the view, even without a reload (§9.3)', async ({
+    context,
+    page,
+  }) => {
+    await signIn(context, page);
+    await expect(page.locator('[data-timezone-state="resolved"]')).toBeVisible();
+
+    const rail = page.locator('.room-rail');
+    const shell = page.locator('.schedule-grid-shell');
+    await expect(rail).toHaveClass(/room-rail--collapsed/);
+    await expect(shell).toHaveAttribute('data-view', 'day');
+
+    // Wide: the rail is back where the stored preference puts it — expanded, nothing stored —
+    // and the week comes back with it, since the switch does not exist at this width.
+    await page.setViewportSize({ width: 1280, height: 844 });
+    await expect(rail).not.toHaveClass(/room-rail--collapsed/);
+    await expect(shell).toHaveAttribute('data-view', 'week');
+
+    // Narrow again: neither the expanded rail nor the week is carried back across.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(rail).toHaveClass(/room-rail--collapsed/);
+    await expect(shell).toHaveAttribute('data-view', 'day');
+    expect(await documentFitsViewport(page)).toBe(true);
+  });
 });
