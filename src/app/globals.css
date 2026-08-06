@@ -483,6 +483,25 @@ select {
   border-left: 1px solid var(--color-line);
 }
 
+/* Initials, not a person glyph, and one fill for every reader (§9.2, D26). Mono at 12px so
+   two letters sit on the same optical width whichever they are. */
+.account__mark {
+  display: inline-flex;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--color-accent-border);
+  border-radius: 50%;
+  color: var(--color-accent-strong);
+  background: var(--color-accent-soft);
+  font-family: var(--font-mono);
+  font-size: var(--text-12);
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+
 /* The name gives up its width before anything else does, and never takes the row with it. */
 .account__name {
   overflow: hidden;
@@ -1747,10 +1766,15 @@ html[data-room-rail='collapsed'] .room-rail:not(.room-rail--filter-active) .capa
     border-left: 0;
   }
 
+  /* The circle now says which account this is, so the name gives up its pixels to the row
+     rather than truncating to two syllables. Clipped, not removed: it is still the
+     accessible name for the block, and the circle stays decoration. */
   .account__name {
-    min-width: 0;
-    flex: 0 1 auto;
-    font-size: var(--text-12);
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 
   .locale-switcher__long {

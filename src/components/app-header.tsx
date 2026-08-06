@@ -4,6 +4,7 @@ import { LocaleSwitcher } from '@/components/locale-switcher';
 import { SignOutButton } from '@/components/sign-out-button';
 import type { Locale } from '@/domain/time';
 import { getDictionary } from '@/i18n';
+import { initialsOf } from '@/lib/initials';
 
 export type Destination = 'schedule' | 'my-bookings';
 
@@ -68,6 +69,13 @@ export function AppHeader({
       <div className="app-band__account">
         <LocaleSwitcher locale={locale} />
         <div className="account">
+          {/* One fill for everyone: colouring the circle per user would put six unsanctioned
+              colours in the header and imply a distinction the product does not make. The
+              name beside it is the accessible one — under 640px it is clipped rather than
+              removed, so the circle is all that shows and the name is still announced. */}
+          <span className="account__mark" aria-hidden="true">
+            {initialsOf(userName)}
+          </span>
           <span className="account__name">{userName}</span>
           <SignOutButton label={dict.signOut} pendingLabel={dict.signingOut} />
         </div>
