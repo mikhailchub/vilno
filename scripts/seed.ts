@@ -306,13 +306,22 @@ async function seedBookings(
   client: PoolClient,
   roomIds: ReadonlyMap<string, string>,
   userIds: ReadonlyMap<string, string>,
+  force: boolean,
 ): Promise<number> {
   const userIdList = [...userIds.values()];
-  const existing = await client.query<{ present: boolean }>(
-    'SELECT EXISTS (SELECT 1 FROM bookings WHERE user_id = ANY($1::uuid[])) AS present',
-    [userIdList],
-  );
-  if (required(existing.rows[0], 'booking existence result').present) return 0;
+  if (force) {
+    // Only rows owned by the seeded users: an account the reviewer registered themselves
+    // keeps its bookings, and the demo pair goes back to being date-relative to today.
+    // Series rows first — an occurrence has a foreign key into them.
+    await client.query('DELETE FROM booking_series WHERE user_id = ANY($1::uuid[])', [userIdList]);
+    await client.query('DELETE FROM bookings WHERE user_id = ANY($1::uuid[])', [userIdList]);
+  } else {
+    const existing = await client.query<{ present: boolean }>(
+      'SELECT EXISTS (SELECT 1 FROM bookings WHERE user_id = ANY($1::uuid[])) AS present',
+      [userIdList],
+    );
+    if (required(existing.rows[0], 'booking existence result').present) return 0;
+  }
 
   const demo = demoBookings(nowUtc());
 
@@ -358,14 +367,21 @@ async function seedBookings(
   return demo.bookings.length;
 }
 
-/** Upserts stable entities; demo bookings are all-or-nothing and never replace reviewer data. */
-export async function seed(pool: Pool): Promise<void> {
+/**
+ * Upserts stable entities; demo bookings are all-or-nothing and never replace reviewer data.
+ *
+ * `force` is the one exception, and it is what `npm run db:seed:reset` runs: the demo data is
+ * relative to the day it was written, so a week later the "this week" bookings are last
+ * week's. Rebuilding them around today is worth a command of its own, because the alternative
+ * — `docker compose down -v` — also takes the reviewer's own account with it.
+ */
+export async function seed(pool: Pool, { force = false }: { force?: boolean } = {}): Promise<void> {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
     const roomIds = await upsertRooms(client);
     const userIds = await upsertUsers(client);
-    const bookingCount = await seedBookings(client, roomIds, userIds);
+    const bookingCount = await seedBookings(client, roomIds, userIds, force);
     await client.query('COMMIT');
     console.log(
       `seed ready: ${SEED_ROOMS.length} rooms, ${SEED_USERS.length} users, ` +

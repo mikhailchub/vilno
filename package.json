@@ -26,6 +26,7 @@
     "test:e2e:390px": "playwright test tests/e2e/390px.spec.ts",
     "test:e2e:lifecycle": "playwright test tests/e2e/lifecycle.spec.ts",
     "db:setup": "tsx scripts/migrate.ts",
+    "db:seed:reset": "tsx scripts/seed-reset.ts",
     "check:argon2": "tsx scripts/check-argon2.ts"
   },
   "dependencies": {
