@@ -19,10 +19,15 @@ export type ScheduleRangeQuery = z.infer<typeof scheduleRangeQuerySchema>;
 
 /**
  * One booking as the weekly schedule reads it directly from the application service. The
- * shape is the same one creation returns, and deliberately one declaration: a grid row and
- * a freshly created booking that could drift apart would drift apart.
+ * shape is the one creation returns, and deliberately one declaration: a grid row and a
+ * freshly created booking that could drift apart would drift apart.
+ *
+ * The one addition is a read-time count, not a stored fact: how many occurrences of the same
+ * series are still ahead of this one. The cancel dialog needs it before the reader chooses a
+ * scope — the label has to say "Cancel 6 bookings" while there are six — and it is zero for
+ * everything that is not part of a series.
  */
-export type ScheduleBooking = BookingView;
+export type ScheduleBooking = BookingView & { readonly seriesFollowing: number };
 
 export interface RoomSchedule {
   readonly roomId: string;

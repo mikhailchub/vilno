@@ -1,6 +1,35 @@
 import type { MyBookingsScope } from '@/contracts/my-bookings';
 import type { ErrorCode } from '@/contracts/error-codes';
 
+// A series refusal names how many dates it is about and which weekday they fall on, and a
+// sentence does not open with a digit. The range is closed at MAX_SERIES_OCCURRENCES, so
+// spelling the twelve out is a table rather than a rule.
+const COUNT_WORDS = [
+  'One',
+  'Two',
+  'Three',
+  'Four',
+  'Five',
+  'Six',
+  'Seven',
+  'Eight',
+  'Nine',
+  'Ten',
+  'Eleven',
+  'Twelve',
+];
+
+/** Indexed by ISO weekday, 1 = Monday, as everything else that names a day here. */
+const WEEKDAY_PLURALS = [
+  'Mondays',
+  'Tuesdays',
+  'Wednesdays',
+  'Thursdays',
+  'Fridays',
+  'Saturdays',
+  'Sundays',
+];
+
 // The single source of truth for the SHAPE of every dictionary (§9.1). Deliberately no
 // `as const`: that would turn every value into a string literal type, and `uk` would then
 // have to repeat these exact English sentences to typecheck. Left as inferred `string` (and
@@ -105,6 +134,30 @@ export const en = {
     cancelBooking: 'Cancel booking',
     cancelling: 'Cancelling…',
     cancelled: (title: string) => `Cancelled "${title}"`,
+
+    // Weekly series (§14, no. 8). A button that creates eight rows says eight, and a
+    // refusal says which dates rather than which rule.
+    repeatWeekly: 'Repeat weekly',
+    times: 'Times',
+    seriesSummary: (weekday: string, first: string, last: string) =>
+      `${weekday} · ${first} → ${last}`,
+    submitSeries: (count: number) => `Book ${count} times`,
+    createdSeries: (count: number) => `${count} bookings created.`,
+    seriesTaken: (count: number, weekday: number) =>
+      `${COUNT_WORDS[count - 1] ?? count} of those ${WEEKDAY_PLURALS[weekday - 1] ?? ''} ` +
+      `${count === 1 ? 'is' : 'are'} taken. Nothing was booked.`,
+    seriesRace: 'Somebody took one of those slots while you were deciding. Try again.',
+    seriesOutsideHours: 'Some of those dates fall outside working hours.',
+    // The blocking booking is named where there is one; a date refused on its own merits
+    // has nothing to name and the line stops at the time.
+    conflictLine: (date: string, time: string, title: string | null) =>
+      title === null ? `${date} · ${time}` : `${date} · ${time} — ${title}`,
+    cancelScope: 'What to cancel',
+    cancelScopeOne: 'This one',
+    cancelScopeSeries: (count: number) =>
+      count === 1 ? 'This and the one after it' : `This and the ${count} after it`,
+    cancelSeries: (count: number) => `Cancel ${count} bookings`,
+    cancelledSeries: (count: number) => `${count} bookings cancelled.`,
   },
 
   // Email confirmation (§14, no. 6). The band's sentence names what is closed rather than
@@ -187,10 +240,12 @@ export const en = {
     scheduleErrorDetail:
       'The server did not answer. Your session is still active — nothing was lost.',
     tryAgain: 'Try again',
-    bookingLabel: (title: string, author: string, start: string, end: string) =>
-      `${title}, booked by ${author}, ${start} to ${end}`,
-    cancelableBookingLabel: (title: string, start: string, end: string) =>
-      `${title}, your booking, ${start} to ${end}. Press to cancel.`,
+    // The repeat glyph is never the only carrier of "this happens every week": a 30-minute
+    // chip has no room for it, and a screen reader is handed the word either way.
+    bookingLabel: (title: string, author: string, start: string, end: string, weekly: boolean) =>
+      `${title}, booked by ${author}, ${start} to ${end}${weekly ? ', weekly' : ''}`,
+    cancelableBookingLabel: (title: string, start: string, end: string, weekly: boolean) =>
+      `${title}, your booking, ${start} to ${end}${weekly ? ', weekly' : ''}. Press to cancel.`,
     shiftedDayLabel: (shift: -1 | 1): string => (shift > 0 ? 'plus one day' : 'minus one day'),
     // The segmented switch shows one word per segment; the longer form is what assistive
     // technology reads, since "Day" on its own says nothing about what it switches.
@@ -219,6 +274,11 @@ export const en = {
     rowLabel: (title: string, room: string, day: string, time: string): string =>
       `${title}, ${room}, ${day}, ${time}`,
     cancel: 'Cancel',
+    // The tag beside an upcoming row says which of how many; a past row keeps the glyph and
+    // drops the fraction, because the series it belonged to may no longer be whole.
+    seriesPosition: (position: number, total: number) =>
+      `Occurrence ${position} of ${total}, weekly`,
+    seriesMember: 'Part of a weekly series',
     loadMore: 'Load more',
     loadingMore: 'Loading…',
     loadMoreFailed: 'Could not load more bookings. Please try again.',

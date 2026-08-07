@@ -62,6 +62,7 @@ async function myBookingsList({
           title: item.title,
           startAt: item.startAt.toISOString(),
           endAt: item.endAt.toISOString(),
+          series: item.series,
         }))}
         initialCursor={page.nextCursor}
         locale={locale}

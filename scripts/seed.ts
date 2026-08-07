@@ -32,6 +32,20 @@ interface DemoBooking {
   readonly date: OfficeDate;
   readonly startMinute: number;
   readonly endMinute: number;
+  /** Names the series this occurrence belongs to, for the one demo series (§11). */
+  readonly seriesKey?: string;
+}
+
+/** The anchor of a demo series, in the office calendar the product stores it in. */
+interface DemoSeries {
+  readonly key: string;
+  readonly roomSlug: string;
+  readonly userEmail: string;
+  readonly title: string;
+  readonly firstDate: OfficeDate;
+  readonly startMinute: number;
+  readonly endMinute: number;
+  readonly occurrences: number;
 }
 
 // The six stops make the first room selector feel like a small Odyssey while preserving
@@ -65,7 +79,28 @@ function required<T>(value: T | undefined, description: string): T {
   return value;
 }
 
-function demoBookings(now: Date): DemoBooking[] {
+/**
+ * The one weekly series in the demo data (§11): four Tuesdays in Aeaea, so the repeat glyph,
+ * the position tag and the two cancellation scopes all have something real behind them on a
+ * fresh install.
+ *
+ * A full hour rather than a half: the glyph sits in the corner of a chip that has room for
+ * it, and a 30-minute chip is the one span that does without.
+ */
+function demoSeries(tuesday: OfficeDate): DemoSeries {
+  return {
+    key: 'voyage-council',
+    roomSlug: 'aeaea',
+    userEmail: SEED_USERS[0]!.email,
+    title: 'Voyage council',
+    firstDate: tuesday,
+    startMinute: 16 * 60,
+    endMinute: 17 * 60,
+    occurrences: 4,
+  };
+}
+
+function demoBookings(now: Date): { series: DemoSeries[]; bookings: DemoBooking[] } {
   const week = officeWeek(now);
   const monday = required(week[0], 'current Monday');
   const tuesday = required(week[1], 'current Tuesday');
@@ -182,16 +217,18 @@ function demoBookings(now: Date): DemoBooking[] {
     );
   }
 
-  // Four equal office-wall-time entries preview a recurring meeting before the series
-  // table itself arrives with the recurring-booking bonus increment.
-  for (let occurrence = 0; occurrence < 4; occurrence += 1) {
+  // One title for four rows, because that is what a series is: the position a reader sees
+  // beside each of them comes from the series row, not from the name of the meeting.
+  const series = demoSeries(tuesday);
+  for (let occurrence = 0; occurrence < series.occurrences; occurrence += 1) {
     bookings.push({
-      roomSlug: 'aeaea',
-      userEmail: SEED_USERS[0]!.email,
-      title: `Voyage council ${occurrence + 1}/4`,
-      date: addOfficeDays(tuesday, occurrence * 7),
-      startMinute: 16 * 60,
-      endMinute: 16 * 60 + 30,
+      roomSlug: series.roomSlug,
+      userEmail: series.userEmail,
+      title: series.title,
+      date: addOfficeDays(series.firstDate, occurrence * 7),
+      startMinute: series.startMinute,
+      endMinute: series.endMinute,
+      seriesKey: series.key,
     });
   }
 
@@ -225,7 +262,7 @@ function demoBookings(now: Date): DemoBooking[] {
     console.log('current-time demo omitted: outside an office working day');
   }
 
-  return bookings;
+  return { series: [series], bookings };
 }
 
 async function upsertRooms(client: PoolClient): Promise<Map<string, string>> {
@@ -277,21 +314,48 @@ async function seedBookings(
   );
   if (required(existing.rows[0], 'booking existence result').present) return 0;
 
-  const bookings = demoBookings(nowUtc());
-  for (const booking of bookings) {
+  const demo = demoBookings(nowUtc());
+
+  // Series rows first: an occurrence points at one, and the anchor it stores is what the
+  // position tag beside each row is counted from.
+  const seriesIds = new Map<string, string>();
+  for (const series of demo.series) {
+    const created = await client.query<{ id: string }>(
+      `INSERT INTO booking_series
+         (user_id, room_id, title, first_office_date, office_start_min, office_end_min,
+          occurrences)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
+       RETURNING id`,
+      [
+        required(userIds.get(series.userEmail), `user id ${series.userEmail}`),
+        required(roomIds.get(series.roomSlug), `room id ${series.roomSlug}`),
+        series.title,
+        series.firstDate,
+        series.startMinute,
+        series.endMinute,
+        series.occurrences,
+      ],
+    );
+    seriesIds.set(series.key, required(created.rows[0], `series ${series.key}`).id);
+  }
+
+  for (const booking of demo.bookings) {
     await client.query(
-      `INSERT INTO bookings (room_id, user_id, title, start_at, end_at)
-       VALUES ($1, $2, $3, $4, $5)`,
+      `INSERT INTO bookings (room_id, user_id, title, start_at, end_at, series_id)
+       VALUES ($1, $2, $3, $4, $5, $6)`,
       [
         required(roomIds.get(booking.roomSlug), `room id ${booking.roomSlug}`),
         required(userIds.get(booking.userEmail), `user id ${booking.userEmail}`),
         booking.title,
         officeMinuteOf(booking.date, booking.startMinute),
         officeMinuteOf(booking.date, booking.endMinute),
+        booking.seriesKey === undefined
+          ? null
+          : required(seriesIds.get(booking.seriesKey), `series id ${booking.seriesKey}`),
       ],
     );
   }
-  return bookings.length;
+  return demo.bookings.length;
 }
 
 /** Upserts stable entities; demo bookings are all-or-nothing and never replace reviewer data. */

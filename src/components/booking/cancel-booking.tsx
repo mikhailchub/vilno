@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useId, useRef, type KeyboardEvent } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 
+import type { CancelScope } from '@/contracts/booking';
 import { errorEnvelopeSchema, type ErrorCode } from '@/contracts/error-codes';
 import type { Locale } from '@/domain/time';
 import { getDictionary } from '@/i18n';
@@ -17,6 +18,12 @@ export interface CancelTarget {
   readonly userTimeZone: string;
   readonly officeStart: string;
   readonly officeEnd: string;
+  /**
+   * Occurrences of the same weekly series that are still ahead of this one, counted on the
+   * server. Zero for an ordinary booking and for the last occurrence of a series alike:
+   * both mean there is nothing to choose between, and the scope block is not rendered.
+   */
+  readonly seriesFollowing: number;
 }
 
 export type CancelOutcome =
@@ -34,10 +41,13 @@ export type CancelOutcome =
  * without this catch the rejection escapes the caller's `await` and the dialog stays on
  * "Cancelling…" with both buttons disabled — no error, no retry, no way out but a reload.
  */
-export async function requestCancelBooking(id: string): Promise<CancelOutcome> {
+export async function requestCancelBooking(
+  id: string,
+  scope: CancelScope = 'occurrence',
+): Promise<CancelOutcome> {
   let response: Response;
   try {
-    response = await fetch(`/api/bookings/${id}`, { method: 'DELETE' });
+    response = await fetch(`/api/bookings/${id}?scope=${scope}`, { method: 'DELETE' });
   } catch {
     return { ok: false, reason: 'unreachable' };
   }
@@ -54,7 +64,7 @@ export async function requestCancelBooking(id: string): Promise<CancelOutcome> {
   };
 }
 
-const FOCUSABLE = 'button:not(:disabled), a[href]';
+const FOCUSABLE = 'button:not(:disabled), input:not(:disabled), a[href]';
 
 /**
  * Details plus one explicit destructive action (§9.3, "Діалог скасування"): opening the
@@ -74,13 +84,15 @@ export function CancelBookingDialog({
   pending: boolean;
   error: string | null;
   locale: Locale;
-  onConfirm: () => void;
+  onConfirm: (scope: CancelScope) => void;
   onClose: () => void;
 }) {
   const dict = getDictionary(locale).booking;
   const headingId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
   const cancelButtonRef = useRef<HTMLButtonElement>(null);
+  // The narrower, reversible act is the default: the reader clicked one booking.
+  const [scope, setScope] = useState<CancelScope>('occurrence');
 
   useEffect(() => {
     const opener = document.activeElement;
@@ -142,6 +154,35 @@ export function CancelBookingDialog({
           </div>
         </dl>
 
+        {/* Only when there is something to choose between: an ordinary booking and the last
+            occurrence of a series both have nothing after them, and a radio group with one
+            real answer is a question that should not have been asked. No sentence about
+            past occurrences either — the count in the label already means "still ahead". */}
+        {target.seriesFollowing > 0 ? (
+          <div className="cancel-scope" role="radiogroup" aria-label={dict.cancelScope}>
+            <label className="cancel-scope__option">
+              <input
+                type="radio"
+                name={`${headingId}-scope`}
+                checked={scope === 'occurrence'}
+                onChange={() => setScope('occurrence')}
+                disabled={pending}
+              />
+              {dict.cancelScopeOne}
+            </label>
+            <label className="cancel-scope__option">
+              <input
+                type="radio"
+                name={`${headingId}-scope`}
+                checked={scope === 'series'}
+                onChange={() => setScope('series')}
+                disabled={pending}
+              />
+              {dict.cancelScopeSeries(target.seriesFollowing)}
+            </label>
+          </div>
+        ) : null}
+
         <p className="cancel-warning">{dict.cancelWarning}</p>
 
         {error === null ? null : (
@@ -157,11 +198,15 @@ export function CancelBookingDialog({
           <button
             className="danger-button"
             type="button"
-            onClick={onConfirm}
+            onClick={() => onConfirm(scope)}
             disabled={pending}
             ref={cancelButtonRef}
           >
-            {pending ? dict.cancelling : dict.cancelBooking}
+            {pending
+              ? dict.cancelling
+              : scope === 'series'
+                ? dict.cancelSeries(target.seriesFollowing + 1)
+                : dict.cancelBooking}
           </button>
         </div>
       </div>

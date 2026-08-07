@@ -4,6 +4,7 @@ import { BookingComposer } from '@/components/booking/create-booking';
 import { NewBookingButton } from '@/components/booking/new-booking-button';
 import { SlotButton } from '@/components/booking/slot-button';
 import { slotIsOpen, type DayOption } from '@/components/booking/types';
+import { Icon } from '@/components/ui/icon';
 import type { Room } from '@/contracts/rooms';
 import type { ScheduleBooking } from '@/contracts/schedule';
 import { overlaps } from '@/domain/overlap';
@@ -94,10 +95,18 @@ function BookingCard({
   // Own vs. someone else's is a fill the reader tells apart without hovering (§9.3); whether
   // the booking can still be cancelled is a separate, narrower question decided below.
   const own = booking.userId === currentUserId;
-  const className = `booking-card booking-card--span-${Math.min(span, 3)}${own ? ' booking-card--own' : ''}`;
+  // The glyph and nothing else: a series chip keeps the fill and the border of every other
+  // chip, because own and other are what those two carry. A half-hour chip has no room for
+  // it and goes without — the accessible name says "weekly" in every span (§18.3).
+  const weekly = booking.seriesId !== null;
+  const glyph = weekly && span >= 2;
+  const className =
+    `booking-card booking-card--span-${Math.min(span, 3)}` +
+    `${own ? ' booking-card--own' : ''}${glyph ? ' booking-card--weekly' : ''}`;
   const style = { gridRow: `${slot + 1} / span ${span}` };
   const content = (
     <>
+      {glyph ? <Icon name="repeat" size={13} className="booking-card__repeat" /> : null}
       <strong>{booking.title}</strong>
       {span >= 2 ? (
         <span className="booking-card__meta tabular">
@@ -111,7 +120,7 @@ function BookingCard({
   // that puts it in the "upcoming" section of /my-bookings decides the button here.
   const cancelable = own && booking.endAt.getTime() > now.getTime();
   if (!cancelable) {
-    const label = dict.schedule.bookingLabel(booking.title, booking.authorName, start, end);
+    const label = dict.schedule.bookingLabel(booking.title, booking.authorName, start, end, weekly);
     return (
       <article className={className} style={style} aria-label={label} title={label}>
         {content}
@@ -129,13 +138,14 @@ function BookingCard({
     userTimeZone,
     officeStart: formatInZone(booking.startAt, OFFICE_TZ, locale, 'time'),
     officeEnd: formatInZone(booking.endAt, OFFICE_TZ, locale, 'time'),
+    seriesFollowing: booking.seriesFollowing,
   };
 
   return (
     <BookingCardButton
       className={`${className} booking-card--mine`}
       style={style}
-      label={dict.schedule.cancelableBookingLabel(booking.title, start, end)}
+      label={dict.schedule.cancelableBookingLabel(booking.title, start, end, weekly)}
       target={target}
     >
       {content}
@@ -350,6 +360,7 @@ export function WeekGrid({
       roomId={room.id}
       roomName={roomName}
       days={options}
+      userTimeZone={userTimeZone}
       locale={locale}
       emailUnconfirmed={emailUnconfirmed}
     >

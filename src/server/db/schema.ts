@@ -1,6 +1,16 @@
 import 'server-only';
 
-import { boolean, integer, jsonb, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import {
+  boolean,
+  date,
+  integer,
+  jsonb,
+  pgTable,
+  smallint,
+  text,
+  timestamp,
+  uuid,
+} from 'drizzle-orm/pg-core';
 
 import type { NotificationPayload } from '@/contracts/notifications';
 
@@ -32,6 +42,23 @@ export const rooms = pgTable('rooms', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
+// Bonus 8. The anchor of a weekly series, kept in the office calendar rather than as
+// instants; drizzle/0004_recurring_bookings.sql carries the reasoning.
+export const bookingSeries = pgTable('booking_series', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull(),
+  roomId: uuid('room_id').notNull(),
+  title: text('title').notNull(),
+  /** Office date of the first occurrence; occurrence k falls 7k days later. */
+  firstOfficeDate: date('first_office_date').notNull(),
+  /** Minutes after office midnight, so a DST change never moves the wall clock. */
+  officeStartMin: smallint('office_start_min').notNull(),
+  officeEndMin: smallint('office_end_min').notNull(),
+  /** How many occurrences were asked for, whatever has since been cancelled. */
+  occurrences: smallint('occurrences').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const bookings = pgTable('bookings', {
   id: uuid('id').primaryKey().defaultRandom(),
   roomId: uuid('room_id').notNull(),
@@ -41,6 +68,8 @@ export const bookings = pgTable('bookings', {
   startAt: timestamp('start_at', { withTimezone: true }).notNull(),
   endAt: timestamp('end_at', { withTimezone: true }).notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  /** NULL for an ordinary booking; set on every occurrence of a weekly series (bonus 8). */
+  seriesId: uuid('series_id'),
 });
 
 // Bonus 6. The token is stored as issued rather than as a digest, because the dev mode's
@@ -78,3 +107,4 @@ export const notifications = pgTable('notifications', {
 export type UserRow = typeof users.$inferSelect;
 export type RoomRow = typeof rooms.$inferSelect;
 export type BookingRow = typeof bookings.$inferSelect;
+export type BookingSeriesRow = typeof bookingSeries.$inferSelect;

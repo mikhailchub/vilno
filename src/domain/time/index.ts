@@ -31,6 +31,7 @@ export {
   isWithinWorkingHours,
   nowUtc,
   officeDateOf,
+  officeDaysBetween,
   officeGridWindow,
   officeMinuteOf,
   officeWeek,

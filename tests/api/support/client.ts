@@ -34,10 +34,26 @@ export interface Client {
 /** Every booking a spec file has created, with the client that may cancel it. */
 const createdBookings: { owner: Client; id: string }[] = [];
 
+/**
+ * A series is remembered occurrence by occurrence rather than as one `scope=series` handle
+ * on its first: some specs cancel that first occurrence themselves, and a handle on a row
+ * that is already gone would release nothing and leave the rest of the series standing.
+ */
 function rememberBooking(owner: Client, path: string, status: number, body: unknown): void {
-  if (status !== 201 || new URL(path, BASE_URL).pathname !== '/api/bookings') return;
-  const id = (body as { booking?: { id?: unknown } } | undefined)?.booking?.id;
-  if (typeof id === 'string') createdBookings.push({ owner, id });
+  if (status !== 201) return;
+  const { pathname } = new URL(path, BASE_URL);
+
+  if (pathname === '/api/bookings') {
+    const id = (body as { booking?: { id?: unknown } } | undefined)?.booking?.id;
+    if (typeof id === 'string') createdBookings.push({ owner, id });
+    return;
+  }
+
+  if (pathname === '/api/bookings/series') {
+    for (const booking of (body as { bookings?: { id?: unknown }[] } | undefined)?.bookings ?? []) {
+      if (typeof booking.id === 'string') createdBookings.push({ owner, id: booking.id });
+    }
+  }
 }
 
 /**

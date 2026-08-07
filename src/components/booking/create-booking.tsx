@@ -15,11 +15,22 @@ import {
   type ReactNode,
 } from 'react';
 
+import { Icon } from '@/components/ui/icon';
 import { useToasts } from '@/components/ui/toast';
 import { useResendVerification } from '@/components/verify/use-resend';
-import { errorEnvelopeSchema, type ErrorCode } from '@/contracts/error-codes';
+import type { CancelScope } from '@/contracts/booking';
+import { errorEnvelopeSchema, type ErrorCode, type ErrorConflict } from '@/contracts/error-codes';
 import { DURATION_MAX_MINUTES, TITLE_MAX_LENGTH } from '@/contracts/limits';
-import { SLOT_MIN, type Locale } from '@/domain/time';
+import { SERIES_OCCURRENCE_CHOICES } from '@/contracts/series';
+import { seriesOccurrences } from '@/domain/series';
+import {
+  formatInZone,
+  OFFICE_TZ,
+  parseIsoInstant,
+  SLOT_MIN,
+  toOfficeLocal,
+  type Locale,
+} from '@/domain/time';
 import { getDictionary } from '@/i18n';
 
 import { CancelBookingDialog, requestCancelBooking, type CancelTarget } from './cancel-booking';
@@ -27,6 +38,9 @@ import { slotIsOpen, type DayOption } from './types';
 
 /** How many consecutive cells one booking may cover (§5, invariant 3). */
 const MAX_SLOTS = DURATION_MAX_MINUTES / SLOT_MIN;
+
+/** How many weeks a new series repeats for unless the reader says otherwise: a month. */
+const DEFAULT_SERIES_OCCURRENCES = 4;
 
 /** Which cell the form is currently offering; `end` is the last cell included. */
 interface Draft {
@@ -86,6 +100,7 @@ export function BookingComposer({
   roomId,
   roomName,
   days,
+  userTimeZone,
   locale,
   emailUnconfirmed = false,
   children,
@@ -93,6 +108,8 @@ export function BookingComposer({
   roomId: string;
   roomName: string;
   days: readonly DayOption[];
+  /** The reader's own zone, for the times a refusal has to name (§6.1). */
+  userTimeZone: string;
   locale: Locale;
   /** Invariant 11 is going to refuse this reader; the dialog says so instead of finding out. */
   emailUnconfirmed?: boolean;
@@ -135,31 +152,41 @@ export function BookingComposer({
     setCancelError(null);
   }, [cancelPending]);
 
-  const confirmCancel = useCallback(async () => {
-    if (cancelTarget === null) return;
-    setCancelPending(true);
-    setCancelError(null);
-    const outcome = await requestCancelBooking(cancelTarget.id);
-    setCancelPending(false);
+  const confirmCancel = useCallback(
+    async (scope: CancelScope) => {
+      if (cancelTarget === null) return;
+      setCancelPending(true);
+      setCancelError(null);
+      const outcome = await requestCancelBooking(cancelTarget.id, scope);
+      setCancelPending(false);
 
-    if (outcome.ok) {
-      push('success', dict.booking.cancelled(cancelTarget.title));
-      setCancelTarget(null);
-      refreshGrid();
-      return;
-    }
+      if (outcome.ok) {
+        // The count the label promised is the count the toast reports: the reader chose a
+        // scope that said how many, and the grid behind is refreshed either way.
+        push(
+          'success',
+          scope === 'series'
+            ? dict.booking.cancelledSeries(cancelTarget.seriesFollowing + 1)
+            : dict.booking.cancelled(cancelTarget.title),
+        );
+        setCancelTarget(null);
+        refreshGrid();
+        return;
+      }
 
-    if (outcome.reason === 'unreachable') {
-      setCancelError(dict.booking.unreachable);
-      return;
-    }
+      if (outcome.reason === 'unreachable') {
+        setCancelError(dict.booking.unreachable);
+        return;
+      }
 
-    setCancelError(dict.errors[outcome.code]);
-    // Already gone, or no longer ours: either way the grid behind the dialog is stale.
-    if (outcome.code === 'BOOKING_NOT_FOUND' || outcome.code === 'FORBIDDEN') {
-      refreshGrid();
-    }
-  }, [cancelTarget, push, refreshGrid, dict]);
+      setCancelError(dict.errors[outcome.code]);
+      // Already gone, or no longer ours: either way the grid behind the dialog is stale.
+      if (outcome.code === 'BOOKING_NOT_FOUND' || outcome.code === 'FORBIDDEN') {
+        refreshGrid();
+      }
+    },
+    [cancelTarget, push, refreshGrid, dict],
+  );
 
   return (
     <ComposerContext.Provider value={{ openSlot, openFirstFree, openCancel }}>
@@ -170,6 +197,7 @@ export function BookingComposer({
           roomName={roomName}
           days={days}
           draft={draft}
+          userTimeZone={userTimeZone}
           locale={locale}
           emailUnconfirmed={emailUnconfirmed}
           onDraftChange={setDraft}
@@ -188,7 +216,7 @@ export function BookingComposer({
           pending={cancelPending}
           error={cancelError}
           locale={locale}
-          onConfirm={() => void confirmCancel()}
+          onConfirm={(scope) => void confirmCancel(scope)}
           onClose={closeCancel}
         />
       )}
@@ -198,11 +226,18 @@ export function BookingComposer({
 
 const FOCUSABLE = 'button:not(:disabled), select, input, a[href]';
 
+/** A refusal that is about dates rather than about a field (§18.2). */
+interface Refusal {
+  readonly message: string;
+  readonly dates: readonly ErrorConflict[];
+}
+
 function CreateBookingDialog({
   roomId,
   roomName,
   days,
   draft,
+  userTimeZone,
   locale,
   emailUnconfirmed,
   onDraftChange,
@@ -214,6 +249,7 @@ function CreateBookingDialog({
   roomName: string;
   days: readonly DayOption[];
   draft: Draft;
+  userTimeZone: string;
   locale: Locale;
   emailUnconfirmed: boolean;
   onDraftChange: (draft: Draft) => void;
@@ -224,6 +260,7 @@ function CreateBookingDialog({
   const dict = getDictionary(locale).booking;
   const errors = getDictionary(locale).errors;
   const verify = getDictionary(locale).verify;
+  const schedule = getDictionary(locale).schedule;
   const { push } = useToasts();
   const resend = useResendVerification(locale);
   const headingId = useId();
@@ -232,9 +269,13 @@ function CreateBookingDialog({
   const startRef = useRef<HTMLSelectElement>(null);
   const endRef = useRef<HTMLSelectElement>(null);
   const alertRef = useRef<HTMLParagraphElement>(null);
+  const refusalRef = useRef<HTMLDivElement>(null);
   const [title, setTitle] = useState('');
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<{ field: string; message: string } | null>(null);
+  const [repeat, setRepeat] = useState(false);
+  const [times, setTimes] = useState(DEFAULT_SERIES_OCCURRENCES);
+  const [refusal, setRefusal] = useState<Refusal | null>(null);
 
   // The dialog takes the focus when it opens and gives it back to whatever raised it, so a
   // keyboard user returns to the cell they were on rather than to the top of the grid.
@@ -259,6 +300,13 @@ function CreateBookingDialog({
             : alertRef.current;
     target?.focus();
   }, [failure]);
+
+  // A list of refused dates is not a field error and has no input to sit under, so the
+  // focus goes to the list itself — the reader lands on what happened, and the next Tab is
+  // the count they are most likely to lower.
+  useEffect(() => {
+    if (refusal !== null) refusalRef.current?.focus();
+  }, [refusal]);
 
   const day = days[draft.day];
   const startSlot = day?.slots[draft.start];
@@ -291,13 +339,64 @@ function CreateBookingDialog({
     });
   };
 
-  const fail = (code: ErrorCode, fieldErrors: Record<string, string> | undefined) => {
+  // The whole series, worked out by the same function the server uses to create it, so the
+  // summary line cannot promise dates the server would not write (§18.1).
+  const anchorStart = parseIsoInstant(startSlot.startAt);
+  const anchorEnd = parseIsoInstant(endSlot.endAt);
+  const occurrences =
+    anchorStart === null || anchorEnd === null
+      ? null
+      : seriesOccurrences({ startAt: anchorStart, endAt: anchorEnd }, times);
+  const firstOccurrence = occurrences?.[0];
+  const lastOccurrence = occurrences?.at(-1);
+  const officeDate = (instant: Date) => formatInZone(instant, OFFICE_TZ, locale, 'numericDate');
+
+  /** `25.08 · 10:00 — Delphi retro`: office date, the reader's own time, who is in the way. */
+  const conflictLine = (conflict: ErrorConflict): string => {
+    const instant = parseIsoInstant(conflict.startAt);
+    return instant === null
+      ? conflict.officeDate
+      : dict.conflictLine(
+          officeDate(instant),
+          formatInZone(instant, userTimeZone, locale, 'time'),
+          conflict.title ?? null,
+        );
+  };
+
+  const refuseDates = (code: ErrorCode, conflicts: readonly ErrorConflict[]) => {
+    const weekday = anchorStart === null ? 0 : toOfficeLocal(anchorStart).weekday;
+    setRefusal({
+      message:
+        code !== 'SLOT_TAKEN'
+          ? dict.seriesOutsideHours
+          : conflicts.length === 0
+            ? // The competitor cancelled between the failed insert and the second
+              // pre-flight (§7, step 5). There is nothing to list, and nothing was booked.
+              dict.seriesRace
+            : dict.seriesTaken(conflicts.length, weekday),
+      dates: conflicts,
+    });
+    if (code === 'SLOT_TAKEN') onGridStale();
+  };
+
+  const fail = (
+    code: ErrorCode,
+    fieldErrors: Record<string, string> | undefined,
+    conflicts: readonly ErrorConflict[] | undefined,
+  ) => {
     // Invariant 11 refused after all — the address was confirmed when this screen rendered
     // and is not now. The reader gets the sentence the disabled state would have carried,
     // never the code (§16.4).
     if (code === 'EMAIL_NOT_VERIFIED') {
       push('warning', verify.blocked);
       onGridStale();
+      return;
+    }
+
+    // A refusal that names dates is shown as those dates. The two ways a series can be
+    // refused look alike on purpose: to the reader they are alike — these dates, not those.
+    if (conflicts !== undefined) {
+      refuseDates(code, conflicts);
       return;
     }
 
@@ -311,23 +410,37 @@ function CreateBookingDialog({
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setFailure(null);
+    setRefusal(null);
     setPending(true);
 
     try {
-      const response = await fetch('/api/bookings', {
+      const response = await fetch(repeat ? '/api/bookings/series' : '/api/bookings', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ roomId, title, startAt: startSlot.startAt, endAt: endSlot.endAt }),
+        body: JSON.stringify({
+          roomId,
+          title,
+          startAt: startSlot.startAt,
+          endAt: endSlot.endAt,
+          ...(repeat ? { occurrences: times } : {}),
+        }),
       });
 
       if (response.ok) {
-        onCreated(dict.created(title.trim(), day.label, startSlot.startLabel, endSlot.endLabel));
+        onCreated(
+          repeat
+            ? dict.createdSeries(times)
+            : dict.created(title.trim(), day.label, startSlot.startLabel, endSlot.endLabel),
+        );
         return;
       }
 
       const parsed = errorEnvelopeSchema.safeParse(await response.json());
-      if (parsed.success) fail(parsed.data.error.code, parsed.data.error.fieldErrors);
-      else setFailure({ field: 'form', message: errors.INTERNAL_ERROR });
+      if (parsed.success) {
+        fail(parsed.data.error.code, parsed.data.error.fieldErrors, parsed.data.error.conflicts);
+      } else {
+        setFailure({ field: 'form', message: errors.INTERNAL_ERROR });
+      }
     } catch {
       setFailure({ field: 'form', message: dict.unreachable });
     } finally {
@@ -411,6 +524,57 @@ function CreateBookingDialog({
             )}
           </label>
 
+          {/* Above the day and the time rather than below them: repeating changes what the
+              whole form means, so it cannot sit under the fields it governs (§18.1). */}
+          <div className="repeat-control">
+            <label className="repeat-toggle">
+              <input
+                type="checkbox"
+                checked={repeat}
+                onChange={(event) => {
+                  setRepeat(event.target.checked);
+                  // A list of Tuesdays means nothing once this is one booking again.
+                  setRefusal(null);
+                }}
+                disabled={pending}
+              />
+              <span className="repeat-toggle__box" aria-hidden="true">
+                {repeat ? <Icon name="check" size={11} /> : null}
+              </span>
+              {dict.repeatWeekly}
+            </label>
+
+            {repeat ? (
+              <div className="repeat-detail">
+                <label className="repeat-detail__count">
+                  {dict.times}
+                  <select
+                    value={times}
+                    onChange={(event) => setTimes(Number(event.target.value))}
+                    disabled={pending}
+                  >
+                    {SERIES_OCCURRENCE_CHOICES.map((count) => (
+                      <option value={count} key={count}>
+                        {count}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {/* The weekday, the first date and the last one: the two facts a reader
+                    cannot work out in their head. Derived on every change, never stored. */}
+                {firstOccurrence === undefined || lastOccurrence === undefined ? null : (
+                  <span className="repeat-detail__summary tabular">
+                    {dict.seriesSummary(
+                      schedule.dayName(toOfficeLocal(firstOccurrence.startAt).weekday),
+                      officeDate(firstOccurrence.startAt),
+                      officeDate(lastOccurrence.startAt),
+                    )}
+                  </span>
+                )}
+              </div>
+            ) : null}
+          </div>
+
           <label className="dialog-field">
             {dict.day}
             <select
@@ -485,6 +649,21 @@ function CreateBookingDialog({
             </p>
           )}
 
+          {/* Inside the dialog and above the buttons, because a list is not a toast: the
+              draft survives, and the reader lowers the count or moves the time from here. */}
+          {refusal === null ? null : (
+            <div className="series-refusal" role="alert" tabIndex={-1} ref={refusalRef}>
+              <p className="series-refusal__text">{refusal.message}</p>
+              {refusal.dates.length === 0 ? null : (
+                <ul className="series-refusal__dates tabular">
+                  {refusal.dates.map((conflict) => (
+                    <li key={conflict.officeDate}>{conflictLine(conflict)}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+
           {/* A disabled control in this product always has the reason for the disabling
               beside it. No box and no icon: the band above is already carrying both, and a
               second warning surface in the same view would be one too many (§16.4). */}
@@ -515,7 +694,8 @@ function CreateBookingDialog({
               type="submit"
               disabled={pending || emailUnconfirmed}
             >
-              {pending ? dict.submitting : dict.submit}
+              {/* A button that creates eight rows says eight. */}
+              {pending ? dict.submitting : repeat ? dict.submitSeries(times) : dict.submit}
             </button>
           </div>
         </form>

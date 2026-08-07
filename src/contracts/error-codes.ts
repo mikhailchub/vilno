@@ -49,6 +49,24 @@ export const ERROR_STATUS: Record<ErrorCode, number> = {
   INTERNAL_ERROR: 500,
 };
 
+/**
+ * One date a request was refused on, for the refusals that are about several dates at once
+ * rather than about a field. Only series creation sets these (§7): a weekly series is
+ * accepted or refused whole, and "which Tuesdays" is the only useful thing to say about a
+ * refusal that names eight of them.
+ *
+ * `title` is the booking already holding the slot, present when a slot is taken and absent
+ * when the date itself is the problem — the two refusals then read as the same list with
+ * one column more or less, which is what they are to the reader.
+ */
+export const errorConflictSchema = z.object({
+  officeDate: z.string(),
+  startAt: z.string(),
+  title: z.string().optional(),
+});
+
+export type ErrorConflict = z.infer<typeof errorConflictSchema>;
+
 // The single error envelope every endpoint returns. `fieldErrors` is a map because zod
 // reports several fields at once.
 export const errorEnvelopeSchema = z.object({
@@ -56,6 +74,7 @@ export const errorEnvelopeSchema = z.object({
     code: z.enum(ERROR_CODES),
     message: z.string(),
     fieldErrors: z.record(z.string(), z.string()).optional(),
+    conflicts: z.array(errorConflictSchema).optional(),
   }),
 });
 
