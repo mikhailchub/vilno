@@ -67,10 +67,11 @@ you put in the file.
 
 ## Demo data
 
-The seed creates six rooms, the two users above, and about fifty bookings arranged around
-**today**: a touching pair, both users' bookings in one room, something happening right now, a
-weekly series, next week's meetings, and thirty in the past so the pagination has something to
-paginate.
+The seed creates six rooms, the two users above, and forty-odd bookings arranged around
+**today**: a touching pair, both users' bookings in one room, a weekly series, next week's
+meetings, and thirty in the past, split between the two accounts, so the pagination has
+something to paginate. One more is added while an office day is under way, so the current-time
+line has something beside it; outside office hours the seed skips it and says so in its log.
 
 It is idempotent. Rooms and users are upserted; demo bookings are only created when the seeded
 users have none, so a second `up` neither duplicates anything nor deletes what you made.
@@ -245,7 +246,8 @@ Assumes the quick start above, and that you are at http://localhost:3000.
 
 2. **Read the grid.** Monday has two bookings that touch: _Council before departure_ 10:00–11:00
    is yours and drawn in the accent colour, _The loom after council_ 11:00–12:00 is Penelope's
-   and drawn muted. They share the 11:00 boundary and neither is a conflict. Today's column is
+   and drawn muted. Those are office times; outside `OFFICE_TZ` your axis shows the same pair
+   shifted, still touching. They share one boundary and neither is a conflict. Today's column is
    highlighted, and if the office day is under way there is a red line at the current time.
    Weekend columns with nothing in them collapse to a strip of date.
 
@@ -274,9 +276,10 @@ Assumes the quick start above, and that you are at http://localhost:3000.
 8. **Switch language.** _Українська_ in the header. Every screen, including the room names, the
    weekday names and the error texts. Nothing falls back to a raw key.
 
-9. **My bookings.** _Upcoming_ and _Past_. The past section has thirty seeded rows and a _Load
-   more_ button, so the cursor pagination is visible immediately. Click any row and you land on
-   the grid of that room, on that week.
+9. **My bookings.** _Upcoming_ and _Past_. The past section holds twenty seeded rows for this
+   account and shows ten at a time, so the _Load more_ button and the cursor pagination behind
+   it are visible immediately. Click any row and you land on the grid of that room, on that
+   week.
 
 10. **Cancel.** On the grid, click one of your own bookings. The dialog shows both your time and
     office time, and asks for confirmation. Confirm: toast, and the block disappears without a
@@ -320,6 +323,14 @@ Assumes the quick start above, and that you are at http://localhost:3000.
 
 ## Tests
 
+The Docker path needs nothing installed on the host, but the test commands are run from the host,
+so they need the dependencies first:
+
+```bash
+npm ci
+npx playwright install chromium   # only for test:e2e
+```
+
 ```bash
 npm test              # unit — no database, no Docker
 npm run test:api      # integration against a real database
@@ -357,16 +368,34 @@ it: `TEST_BASE_URL=http://localhost:3000 npm run test:api`. CI runs all three, p
   say that the server is serving.
 - **Panels do not sync across tabs.** Two tabs open on the same account will not see each
   other's cancellations until one of them navigates or refreshes.
+- **`npm audit` is not clean.** Three high advisories reach the tree through Next.js's own
+  `postcss` and `sharp`; the only fix npm offers is Next.js 16, a major upgrade that was not
+  taken this close to the freeze. Neither package is on a request path here — `postcss` runs at
+  build time and `sharp` behind image optimisation, which this application does not use.
 
 ## Verified
 
-Verified on 2026-08-07: macOS 26.5.1 (Darwin 25.5.0, arm64), Docker 29.4.0, Docker Compose
-v5.1.2, Node 20.19.2 on the host and Node 22 inside the image.
+Verified on 2026-08-07 from a fresh `git clone` into an empty directory: macOS 26.5.1
+(Darwin 25.5.0, arm64), Docker 29.4.0, Docker Compose v5.1.2, Node 20.19.2 on the host and Node
+22.23.2 inside the image.
 
-`docker compose down -v` followed by `cp .env.example .env && docker compose up -d --build
---wait` returned 0, the health endpoint answered 200, both seeded users signed in, the grid
-showed the current week's demo bookings, and creating and cancelling a booking both worked from
-the browser. Unit, API and end-to-end suites green.
+`cp .env.example .env && docker compose up -d --build --wait` returned 0 on the first try, with
+nothing else copied, edited or installed. The health endpoint answered 200, the seed reported six
+rooms, two users and forty-four bookings, both accounts signed in, the current week's demo
+bookings were in the grid, and creating and cancelling a booking each worked from the browser
+without a reload. `?tz=Asia/Tokyo` moved the axis to 13:00 and the office window to 15:00; the
+language switch left no raw key on screen in either direction; the browser console stayed empty
+throughout.
+
+Also run from that clone, each exactly as documented above: the `curl` ownership recipe (403, and
+Penelope's booking still hers), `docker compose run --rm migrate npm run db:seed:reset`, the
+`compose.override.yaml` route to the database port with `DATABASE_URL=… npm run db:setup` from
+the host, `docker compose build --no-cache` for an image built from nothing, and `docker compose
+down -v` followed by the one command again — same six rooms, two users, forty-four bookings.
+`npm ci` then `npm test` (272), `npm run test:api` (97 passed, 8 skipped at the default
+`NOTIFY_BEFORE_MINUTES`), `npm run test:e2e` (10), `typecheck`, `lint` with its four guards,
+`format:check`. Afterwards `git status` was empty and `git clean -xdn` listed only `.env`,
+`node_modules/`, `test-results/` and `tsconfig.tsbuildinfo`.
 
 ## More
 
