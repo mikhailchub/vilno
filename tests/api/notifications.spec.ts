@@ -30,19 +30,67 @@ const HORIZON_REACHES_A_DAY = HORIZON_DAYS >= 2;
 
 const PASSWORD = 'the-halls-of-alcinous';
 
+/** How many office days ahead a booking may sit and still be inside the poll horizon. */
+const REACH_DAYS = Math.max(1, HORIZON_DAYS - 1);
+
 /**
- * A day inside the horizon and ahead of now, so both bookings of the pair are legal and the
- * first one's end is somewhere the poll will look. Random, because this suite writes to a
- * live database that keeps what earlier runs left behind.
+ * The first hour on `date` where the room has two consecutive hours free, or null if it has
+ * none. Asked of the room rather than guessed, because a guess is only as good as the
+ * caller's knowledge of what is already there — and here that is seeded demo data plus every
+ * pair this file booked earlier in the same run.
  */
-function targetDate(): OfficeDate {
-  const reach = Math.max(1, HORIZON_DAYS - 1);
-  return addOfficeDays(officeDateOf(nowUtc()), 1 + Math.floor(Math.random() * reach));
+async function firstFreeTwoHours(
+  api: Client,
+  room: string,
+  date: OfficeDate,
+): Promise<number | null> {
+  const range = new URLSearchParams({
+    from: officeMinuteOf(date, 9 * 60).toISOString(),
+    to: officeMinuteOf(date, 19 * 60).toISOString(),
+  });
+  const schedule = await api.get<{ bookings: Array<{ startAt: string; endAt: string }> }>(
+    `/api/rooms/${room}/bookings?${range}`,
+  );
+  expect(schedule.status, 'the room schedule').toBe(200);
+  const taken = schedule.body.bookings.map((booking) => ({
+    start: new Date(booking.startAt),
+    end: new Date(booking.endAt),
+  }));
+
+  for (let hour = 9; hour + 2 <= 19; hour += 1) {
+    const start = officeMinuteOf(date, hour * 60);
+    const end = officeMinuteOf(date, (hour + 2) * 60);
+    // The product's own half-open rule: touching is not taken.
+    if (!taken.some((booking) => start < booking.end && booking.start < end)) return hour;
+  }
+  return null;
 }
 
-/** A start hour that leaves room for two consecutive hours inside 09:00–19:00. */
-function targetHour(): number {
-  return 9 + Math.floor(Math.random() * 9);
+/**
+ * A room, a day inside the horizon and ahead of now, and two free hours on it.
+ *
+ * The day still starts from a random anchor, so runs against a shared database do not queue
+ * up on the same cell — that was always the point. What is no longer random is the hour: the
+ * seven tests below each book a pair, and the suite only releases them in `afterAll`, so two
+ * pairs that both guessed could land on one room and one day and the second one lost the
+ * race with the first. That is what made this file fail roughly one run in six.
+ */
+async function freePairSlot(api: Client): Promise<{
+  room: string;
+  date: OfficeDate;
+  hour: number;
+}> {
+  const room = await anyRoomId(api);
+  const today = officeDateOf(nowUtc());
+  const anchor = Math.floor(Math.random() * REACH_DAYS);
+
+  for (let step = 0; step < REACH_DAYS; step += 1) {
+    const date = addOfficeDays(today, 1 + ((anchor + step) % REACH_DAYS));
+    const hour = await firstFreeTwoHours(api, room, date);
+    if (hour !== null) return { room, date, hour };
+  }
+
+  throw new Error(`no free two-hour window in room ${room} within ${REACH_DAYS} office days`);
 }
 
 function at(date: OfficeDate, hour: number): string {
@@ -85,9 +133,7 @@ interface Pair {
 async function bookedPair(withNeighbour = true): Promise<Pair> {
   const reader = await signedUp('alcinous');
   const neighbour = await signedUp('nausicaa');
-  const room = await anyRoomId(reader);
-  const date = targetDate();
-  const hour = targetHour();
+  const { room, date, hour } = await freePairSlot(reader);
   const title = `Council of the Phaeacians ${crypto.randomUUID().slice(0, 8)}`;
 
   const mine = await reader.post<{ booking: { id: string } }>('/api/bookings', {
