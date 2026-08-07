@@ -316,10 +316,15 @@ Assumes the quick start above, and that you are at http://localhost:3000.
 
 13. **See a notification.** This one needs a wider horizon than the ten-minute default, because
     a booking cannot start in the past and cannot be shorter than half an hour. Set
-    `NOTIFY_BEFORE_MINUTES=20160` in `.env`, run `docker compose up -d --build --wait`, sign in
-    as Penelope and watch the bell: within twenty-five seconds she is told that her booking is
-    ending and the room is taken next. Cancel either of the two bookings and the notification is
-    gone — the row references both and cascades. Set the value back to `10` afterwards.
+    `NOTIFY_BEFORE_MINUTES=20160` in `.env` and run `docker compose up -d --build --wait` again.
+    Then book two touching slots in one room — 10:00–10:30 and 10:30–11:00 on a day later this
+    week will do — and keep the tab in front: within twenty-five seconds the bell says the first
+    booking is ending and the room is taken next. Cancel either of the two and the notification
+    is gone: the row references both and cascades. Set the value back to `10` afterwards.
+
+    The seed writes such a pair by itself, but only when it runs during an office working day —
+    if it did not, it says so in `docker compose logs migrate`, and the two slots above are how
+    you make one. The tab has to stay in front, because a hidden tab stops polling.
 
 ## Tests
 
@@ -393,9 +398,12 @@ Penelope's booking still hers), `docker compose run --rm migrate npm run db:seed
 the host, `docker compose build --no-cache` for an image built from nothing, and `docker compose
 down -v` followed by the one command again — same six rooms, two users, forty-four bookings.
 `npm ci` then `npm test` (272), `npm run test:api` (97 passed, 8 skipped at the default
-`NOTIFY_BEFORE_MINUTES`), `npm run test:e2e` (10), `typecheck`, `lint` with its four guards,
-`format:check`. Afterwards `git status` was empty and `git clean -xdn` listed only `.env`,
-`node_modules/`, `test-results/` and `tsconfig.tsbuildinfo`.
+`NOTIFY_BEFORE_MINUTES`, and 105 passed with it widened to 20160), `npm run test:e2e` (10),
+`typecheck`, `lint` with its four guards, `format:check`. On the widened stack the notification
+was also walked by hand: a booking touching another one produced exactly one poll item, the next
+poll produced none, and cancelling the booking took the row with it. Afterwards `git status` was
+empty and `git clean -xdn` listed only `.env`, `node_modules/`, `test-results/` and
+`tsconfig.tsbuildinfo`.
 
 ## More
 
