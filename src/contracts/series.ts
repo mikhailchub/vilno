@@ -20,10 +20,8 @@ export const createSeriesBodySchema = z.object({
     .max(MAX_SERIES_OCCURRENCES),
 });
 
-/** Parsed form: instants are Dates. */
+/** Parsed form: instants are Dates. The wire form is ISO strings, and only zod sees it. */
 export type CreateSeriesBody = z.infer<typeof createSeriesBodySchema>;
-/** Wire form: instants are ISO strings. */
-export type CreateSeriesInput = z.input<typeof createSeriesBodySchema>;
 
 /**
  * Every count the interface may offer, so the select and the schema cannot disagree about

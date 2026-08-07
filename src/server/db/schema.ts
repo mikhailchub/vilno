@@ -103,8 +103,3 @@ export const notifications = pgTable('notifications', {
   /** NULL until the reader has opened it from the panel. */
   readAt: timestamp('read_at', { withTimezone: true }),
 });
-
-export type UserRow = typeof users.$inferSelect;
-export type RoomRow = typeof rooms.$inferSelect;
-export type BookingRow = typeof bookings.$inferSelect;
-export type BookingSeriesRow = typeof bookingSeries.$inferSelect;

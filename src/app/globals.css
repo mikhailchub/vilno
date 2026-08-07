@@ -38,7 +38,6 @@
 
   --color-accent: #1f5c3d;
   --color-accent-strong: #16452d;
-  --color-accent-ink: #33684b;
   --color-accent-soft: #e3ede6;
   --color-accent-border: #a8c6b4;
   --color-accent-wash: #eef4f0;
@@ -133,28 +132,6 @@ body {
 .dashboard-shell > p:not(.eyebrow) {
   color: var(--color-muted);
   font-size: var(--text-16);
-}
-
-.timezone-skeleton {
-  display: grid;
-  gap: 10px;
-  width: min(100%, 520px);
-  margin-top: var(--s5);
-}
-
-.timezone-skeleton span {
-  display: block;
-  height: 18px;
-  border-radius: var(--radius-1);
-  background: var(--color-line);
-}
-
-.timezone-skeleton span:nth-child(2) {
-  width: 84%;
-}
-
-.timezone-skeleton span:nth-child(3) {
-  width: 68%;
 }
 
 .eyebrow {

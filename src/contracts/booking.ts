@@ -20,10 +20,8 @@ export const CANCEL_SCOPES = ['occurrence', 'series'] as const;
 export type CancelScope = (typeof CANCEL_SCOPES)[number];
 export const cancelScopeSchema = z.enum(CANCEL_SCOPES).default('occurrence');
 
-/** Parsed form: instants are Dates. */
+/** Parsed form: instants are Dates. The wire form is ISO strings, and only zod sees it. */
 export type CreateBookingBody = z.infer<typeof createBookingBodySchema>;
-/** Wire form: instants are ISO strings. */
-export type CreateBookingInput = z.input<typeof createBookingBodySchema>;
 
 /** One booking as every read and every write hands it back. Instants serialise to ISO. */
 export interface BookingView {

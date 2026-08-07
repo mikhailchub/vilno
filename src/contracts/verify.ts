@@ -7,8 +7,6 @@ export const verifyBodySchema = z.object({
   token: z.string({ error: 'is required' }).min(1, { error: 'is required' }),
 });
 
-export type VerifyBody = z.infer<typeof verifyBodySchema>;
-
 /**
  * What the verification band needs in order to draw itself. `null` where there is nothing to
  * say — a confirmed reader, or `EMAIL_VERIFICATION=off` — and the band is then not rendered
