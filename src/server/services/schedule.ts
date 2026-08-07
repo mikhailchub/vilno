@@ -10,6 +10,7 @@ import { db } from '../db/client';
 import { bookings, rooms, users } from '../db/schema';
 import { ApiError } from '../http/errors';
 import type { AuthUser } from './auth';
+import { seriesFollowingCount } from './bookings';
 
 const MAX_RANGE_MINUTES = RANGE_MAX_DAYS * 24 * 60;
 
@@ -47,6 +48,11 @@ export async function listRoomSchedule(
       startAt: bookings.startAt,
       endAt: bookings.endAt,
       authorName: users.name,
+      seriesId: bookings.seriesId,
+      // Read for every chip rather than only for the reader's own: a signed-in reader
+      // already sees each booking's title, author and hours, so how many weeks a visible
+      // series still runs for is not a fact this query is keeping from them.
+      seriesFollowing: seriesFollowingCount,
     })
     .from(bookings)
     .innerJoin(users, eq(bookings.userId, users.id))

@@ -7,10 +7,13 @@ import {
   requestCancelBooking,
   type CancelTarget,
 } from '@/components/booking/cancel-booking';
+import { Icon } from '@/components/ui/icon';
 import { useToasts } from '@/components/ui/toast';
+import type { CancelScope } from '@/contracts/booking';
 import { MY_BOOKINGS_PAGE_SIZE_DEFAULT } from '@/contracts/limits';
 import {
   myBookingsPageSchema,
+  type MyBookingSeries,
   type MyBookingsScope,
   type MyBookingSummaryWire,
 } from '@/contracts/my-bookings';
@@ -34,6 +37,7 @@ interface Row {
   readonly monthLabel: string;
   readonly weekKey: string;
   readonly userTime: string;
+  readonly series: MyBookingSeries | null;
   readonly cancelTarget: CancelTarget;
 }
 
@@ -62,6 +66,7 @@ function toRow(item: MyBookingSummaryWire, userTimeZone: string, locale: Locale)
     monthLabel: formatInZone(start, OFFICE_TZ, locale, 'monthYear'),
     weekKey: isoWeekKey(officeDateOf(start)),
     userTime: `${userStart}–${userEnd}`,
+    series: item.series,
     cancelTarget: {
       id: item.id,
       title: item.title,
@@ -72,8 +77,52 @@ function toRow(item: MyBookingSummaryWire, userTimeZone: string, locale: Locale)
       userTimeZone,
       officeStart: formatInZone(start, OFFICE_TZ, locale, 'time'),
       officeEnd: formatInZone(end, OFFICE_TZ, locale, 'time'),
+      seriesFollowing: item.series?.following ?? 0,
     },
   };
+}
+
+/**
+ * The series tag: the repeat glyph, and beside it the position of this occurrence in the
+ * series it was created as (§18.3).
+ *
+ * A past row keeps the glyph and loses the fraction. The series it belonged to may since
+ * have been cancelled from some Tuesday onwards, and "3 / 8" would then be a count of
+ * bookings that no longer exist — a fraction that lies is worse than no fraction. The
+ * accessible name says the same thing in words either way, so the glyph never carries it
+ * alone.
+ */
+function SeriesTag({
+  series,
+  showPosition,
+  locale,
+}: {
+  series: MyBookingSeries | null;
+  showPosition: boolean;
+  locale: Locale;
+}) {
+  if (series === null) return null;
+  const dict = getDictionary(locale).myBookings;
+  const position = showPosition ? series.position : null;
+
+  return (
+    <span
+      className="series-tag tabular"
+      // One thing, read as one thing: the glyph and the fraction beside it are a single
+      // badge, and `role="img"` is what lets the label stand for both.
+      role="img"
+      aria-label={
+        position === null ? dict.seriesMember : dict.seriesPosition(position, series.total)
+      }
+    >
+      <Icon name="repeat" size={13} />
+      {position === null ? null : (
+        <span aria-hidden="true">
+          {position} / {series.total}
+        </span>
+      )}
+    </span>
+  );
 }
 
 export function MyBookingsPanel({
@@ -95,7 +144,9 @@ export function MyBookingsPanel({
   const [cursor, setCursor] = useState(initialCursor);
   const [loadingMore, setLoadingMore] = useState(false);
   const [loadMoreFailed, setLoadMoreFailed] = useState(false);
-  const [cancelTarget, setCancelTarget] = useState<CancelTarget | null>(null);
+  // The whole row rather than only its cancel target: a series cancellation has to know
+  // which of the loaded rows went with it, and that is a question about the series.
+  const [cancelRow, setCancelRow] = useState<Row | null>(null);
   const [cancelPending, setCancelPending] = useState(false);
   const [cancelError, setCancelError] = useState<string | null>(null);
 
@@ -145,42 +196,76 @@ export function MyBookingsPanel({
     }
   }, [cursor, scope]);
 
-  const openCancel = useCallback((target: CancelTarget) => {
+  const openCancel = useCallback((row: Row) => {
     setCancelError(null);
-    setCancelTarget(target);
+    setCancelRow(row);
   }, []);
 
   const closeCancel = useCallback(() => {
     if (cancelPending) return;
-    setCancelTarget(null);
+    setCancelRow(null);
     setCancelError(null);
   }, [cancelPending]);
 
-  const confirmCancel = useCallback(async () => {
-    if (cancelTarget === null) return;
-    setCancelPending(true);
-    setCancelError(null);
-    const outcome = await requestCancelBooking(cancelTarget.id);
-    setCancelPending(false);
+  const confirmCancel = useCallback(
+    async (scope: CancelScope) => {
+      if (cancelRow === null) return;
+      setCancelPending(true);
+      setCancelError(null);
+      const outcome = await requestCancelBooking(cancelRow.id, scope);
+      setCancelPending(false);
 
-    if (outcome.ok) {
-      push('success', dict.booking.cancelled(cancelTarget.title));
-      setItems((current) => current.filter((item) => item.id !== cancelTarget.id));
-      setCancelTarget(null);
-      return;
-    }
+      // Which loaded rows the server just deleted. A series cancellation takes this row and
+      // the occurrences after it — the ones with a higher position in the same series —
+      // and deliberately leaves the earlier ones, which are still the reader's to keep.
+      const gone = (item: MyBookingSummaryWire): boolean =>
+        item.id === cancelRow.id ||
+        (scope === 'series' &&
+          item.series !== null &&
+          cancelRow.series !== null &&
+          item.series.id === cancelRow.series.id &&
+          item.series.position !== null &&
+          cancelRow.series.position !== null &&
+          item.series.position > cancelRow.series.position);
 
-    if (outcome.reason === 'unreachable') {
-      setCancelError(dict.booking.unreachable);
-      return;
-    }
+      // What the surviving earlier occurrences of the same series lose. Their own count of
+      // what follows them was read when the page loaded, and every row this cancellation
+      // takes came after them — a row still saying "and the 6 after it" would be offering
+      // to cancel bookings that are already gone.
+      const removed = scope === 'series' ? (cancelRow.series?.following ?? 0) + 1 : 1;
+      const shorten = (item: MyBookingSummaryWire): MyBookingSummaryWire =>
+        item.series === null || cancelRow.series === null || item.series.id !== cancelRow.series.id
+          ? item
+          : {
+              ...item,
+              series: { ...item.series, following: Math.max(0, item.series.following - removed) },
+            };
 
-    setCancelError(dict.errors[outcome.code]);
-    // Already gone, or no longer ours: either way this row no longer belongs in the list.
-    if (outcome.code === 'BOOKING_NOT_FOUND' || outcome.code === 'FORBIDDEN') {
-      setItems((current) => current.filter((item) => item.id !== cancelTarget.id));
-    }
-  }, [cancelTarget, push, dict]);
+      if (outcome.ok) {
+        push(
+          'success',
+          scope === 'series'
+            ? dict.booking.cancelledSeries(removed)
+            : dict.booking.cancelled(cancelRow.title),
+        );
+        setItems((current) => current.filter((item) => !gone(item)).map(shorten));
+        setCancelRow(null);
+        return;
+      }
+
+      if (outcome.reason === 'unreachable') {
+        setCancelError(dict.booking.unreachable);
+        return;
+      }
+
+      setCancelError(dict.errors[outcome.code]);
+      // Already gone, or no longer ours: either way this row no longer belongs in the list.
+      if (outcome.code === 'BOOKING_NOT_FOUND' || outcome.code === 'FORBIDDEN') {
+        setItems((current) => current.filter((item) => item.id !== cancelRow.id));
+      }
+    },
+    [cancelRow, push, dict],
+  );
 
   const loadMoreControl =
     cursor === null ? null : (
@@ -233,11 +318,8 @@ export function MyBookingsPanel({
                     {row.roomName} · {row.dayLabel} · {row.userTime}
                   </span>
                 </a>
-                <button
-                  className="ghost-button"
-                  type="button"
-                  onClick={() => openCancel(row.cancelTarget)}
-                >
+                <SeriesTag series={row.series} showPosition locale={locale} />
+                <button className="ghost-button" type="button" onClick={() => openCancel(row)}>
                   {dict.myBookings.cancel}
                 </button>
               </li>
@@ -252,7 +334,7 @@ export function MyBookingsPanel({
               <h2 className="past-month__label tabular">{month.label}</h2>
               <ul className="past-list">
                 {month.rows.map((row) => (
-                  <li key={row.id}>
+                  <li className="past-line" key={row.id}>
                     <a
                       className="past-row"
                       href={`/rooms/${row.roomId}?week=${row.weekKey}`}
@@ -268,6 +350,7 @@ export function MyBookingsPanel({
                         {row.roomName} · {row.dayLabel} · {row.userTime}
                       </span>
                     </a>
+                    <SeriesTag series={row.series} showPosition={false} locale={locale} />
                   </li>
                 ))}
               </ul>
@@ -277,13 +360,13 @@ export function MyBookingsPanel({
         </>
       )}
 
-      {cancelTarget === null ? null : (
+      {cancelRow === null ? null : (
         <CancelBookingDialog
-          target={cancelTarget}
+          target={cancelRow.cancelTarget}
           pending={cancelPending}
           error={cancelError}
           locale={locale}
-          onConfirm={() => void confirmCancel()}
+          onConfirm={(scope) => void confirmCancel(scope)}
           onClose={closeCancel}
         />
       )}

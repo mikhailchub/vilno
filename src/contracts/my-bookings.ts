@@ -56,6 +56,24 @@ export type MyBookingsQuery = z.infer<typeof myBookingsQuerySchema>;
  * here — the browser only ever needs to format them, and §6.5 reserves parsing them into
  * Dates for the domain layer at the point of use, same as the rest of the client (§6.1).
  */
+/**
+ * Where a booking sits in its weekly series, for the rows that belong to one (§14, no. 8).
+ *
+ * `position` and `total` come from what the series asked for, so a cancelled Tuesday never
+ * renumbers the ones after it; `following` counts the occurrences that actually remain and
+ * are still ahead, because that is the number the cancel dialog is about to act on. The two
+ * answer different questions and are allowed to disagree.
+ */
+export const myBookingSeriesSchema = z.object({
+  id: z.uuid(),
+  /** Null when the occurrence no longer sits on its own series' seven-day grid. */
+  position: z.number().int().positive().nullable(),
+  total: z.number().int().positive(),
+  following: z.number().int().nonnegative(),
+});
+
+export type MyBookingSeries = z.infer<typeof myBookingSeriesSchema>;
+
 export const myBookingsPageSchema = z.object({
   items: z.array(
     z.object({
@@ -66,6 +84,7 @@ export const myBookingsPageSchema = z.object({
       title: z.string(),
       startAt: z.string(),
       endAt: z.string(),
+      series: myBookingSeriesSchema.nullable(),
     }),
   ),
   nextCursor: z.string().nullable(),
@@ -83,6 +102,7 @@ export interface MyBookingSummary {
   readonly title: string;
   readonly startAt: Date;
   readonly endAt: Date;
+  readonly series: MyBookingSeries | null;
 }
 
 export interface MyBookingsPage {

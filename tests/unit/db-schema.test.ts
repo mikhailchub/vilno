@@ -3,7 +3,16 @@ import { readFileSync } from 'node:fs';
 import { getTableConfig } from 'drizzle-orm/pg-core';
 import { describe, expect, it } from 'vitest';
 
-import { bookings, emailVerificationTokens, notifications, rooms, users } from '@/server/db/schema';
+import { MAX_SERIES_OCCURRENCES, MIN_SERIES_OCCURRENCES } from '@/contracts/limits';
+
+import {
+  bookings,
+  bookingSeries,
+  emailVerificationTokens,
+  notifications,
+  rooms,
+  users,
+} from '@/server/db/schema';
 
 // The migrations are the applied truth and src/server/db/schema.ts is what the query
 // builder believes. Nothing in the toolchain generates one from the other, so this test
@@ -47,6 +56,29 @@ function parseCreateTable(sql: string, table: string): SqlColumn[] {
   return columns;
 }
 
+/**
+ * The columns a later migration bolts onto an existing table, in the order it adds them.
+ * A table's shape is the CREATE plus every ALTER since, and the schema module knows only
+ * the sum — so the comparison has to add them up too.
+ */
+function parseAddedColumns(sql: string, table: string): SqlColumn[] {
+  const added: SqlColumn[] = [];
+  const statements = sql.matchAll(
+    new RegExp(`ALTER TABLE ${table}\\s+ADD COLUMN\\s+([a-z_]+)\\s+([a-z]+)([^;]*);`, 'g'),
+  );
+
+  for (const [, name, type, tail] of statements) {
+    if (name === undefined || type === undefined) continue;
+    added.push({
+      name,
+      type: SQL_TYPE_ALIASES.get(type) ?? type,
+      notNull: (tail ?? '').includes('NOT NULL'),
+    });
+  }
+
+  return added;
+}
+
 function schemaColumns(table: Parameters<typeof getTableConfig>[0]): SqlColumn[] {
   return getTableConfig(table).columns.map((column) => ({
     name: column.name,
@@ -59,6 +91,7 @@ const initSql = readFileSync('drizzle/0000_init.sql', 'utf8');
 const exclusionSql = readFileSync('drizzle/0001_booking_exclusion.sql', 'utf8');
 const verificationSql = readFileSync('drizzle/0002_email_verification.sql', 'utf8');
 const notificationsSql = readFileSync('drizzle/0003_notifications.sql', 'utf8');
+const seriesSql = readFileSync('drizzle/0004_recurring_bookings.sql', 'utf8');
 const journal = JSON.parse(readFileSync('drizzle/meta/_journal.json', 'utf8')) as {
   entries: { idx: number; tag: string }[];
 };
@@ -67,9 +100,15 @@ describe('drizzle schema against the applied DDL', () => {
   it.each([
     ['users', users],
     ['rooms', rooms],
-    ['bookings', bookings],
   ] as const)('%s has the same columns in both places', (name, table) => {
     expect(schemaColumns(table)).toEqual(parseCreateTable(initSql, name));
+  });
+
+  it('bookings has the same columns in both places, series column included', () => {
+    expect(schemaColumns(bookings)).toEqual([
+      ...parseCreateTable(initSql, 'bookings'),
+      ...parseAddedColumns(seriesSql, 'bookings'),
+    ]);
   });
 
   it('keeps bookings on half-open timestamptz ranges, which the exclusion constraint needs', () => {
@@ -134,6 +173,38 @@ describe('notifications', () => {
   it("indexes the reader's own notifications newest first, which is what the panel reads", () => {
     expect(notificationsSql).toContain(
       'CREATE INDEX notifications_user_created_idx ON notifications (user_id, created_at DESC)',
+    );
+  });
+});
+
+describe('booking series', () => {
+  it('has the same columns in both places', () => {
+    expect(schemaColumns(bookingSeries)).toEqual(parseCreateTable(seriesSql, 'booking_series'));
+  });
+
+  // The anchor is a date and two wall-clock minutes rather than two instants: that is what
+  // keeps "every Tuesday at 10:00" at 10:00 across a daylight-saving change (§14, no. 8).
+  it('anchors the series in the office calendar, not in instants', () => {
+    expect(seriesSql).toMatch(/first_office_date date NOT NULL/);
+    expect(seriesSql).toMatch(/office_start_min\s+smallint NOT NULL/);
+    expect(seriesSql).toMatch(/office_end_min\s+smallint NOT NULL/);
+  });
+
+  it('bounds the occurrence count in the database as well as in the contract', () => {
+    expect(seriesSql).toContain('CHECK (occurrences BETWEEN 2 AND 12)');
+    expect(MIN_SERIES_OCCURRENCES).toBe(2);
+    expect(MAX_SERIES_OCCURRENCES).toBe(12);
+  });
+
+  it('cascades to the occurrences, so a series never outlives what it created', () => {
+    expect(seriesSql).toMatch(
+      /ADD COLUMN series_id uuid REFERENCES booking_series\(id\) ON DELETE CASCADE/,
+    );
+  });
+
+  it('indexes the occurrences of one series in start order, which both scopes read', () => {
+    expect(seriesSql).toContain(
+      'CREATE INDEX bookings_series_start_idx ON bookings (series_id, start_at)',
     );
   });
 });

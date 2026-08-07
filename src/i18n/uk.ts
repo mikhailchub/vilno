@@ -5,19 +5,48 @@ import type { Dictionary } from './en';
 // structure to keep in sync by hand (§9.1).
 
 /**
- * Ukrainian counts in three forms where English counts in two, so the one place a number
- * meets a noun in this dictionary picks the form rather than assuming the plural: 1
- * непрочитане, 2–4 непрочитані, everything else непрочитаних, with the teens taking the last
- * form whatever their final digit says.
+ * Ukrainian counts in three forms where English counts in two, so every place a number meets
+ * a noun in this dictionary picks the form rather than assuming the plural: 1 непрочитане,
+ * 2–4 непрочитані, everything else непрочитаних, with the teens taking the last form
+ * whatever their final digit says.
  */
-function unreadForm(count: number): string {
+function countForm(count: number, one: string, few: string, many: string): string {
   const lastTwo = Math.abs(count) % 100;
   const last = lastTwo % 10;
-  if (lastTwo >= 11 && lastTwo <= 14) return 'непрочитаних';
-  if (last === 1) return 'непрочитане';
-  if (last >= 2 && last <= 4) return 'непрочитані';
-  return 'непрочитаних';
+  if (lastTwo >= 11 && lastTwo <= 14) return many;
+  if (last === 1) return one;
+  if (last >= 2 && last <= 4) return few;
+  return many;
 }
+
+// A refusal names its dates by weekday, and a sentence does not open with a digit. Both
+// tables are closed: twelve is MAX_SERIES_OCCURRENCES, and there are seven weekdays.
+const COUNT_WORDS = [
+  'Один',
+  'Два',
+  'Три',
+  'Чотири',
+  'П’ять',
+  'Шість',
+  'Сім',
+  'Вісім',
+  'Дев’ять',
+  'Десять',
+  'Одинадцять',
+  'Дванадцять',
+];
+
+/** Genitive plural, which is the case that follows «з тих». Indexed by ISO weekday. */
+const WEEKDAY_PLURALS = [
+  'понеділків',
+  'вівторків',
+  'серед',
+  'четвергів',
+  'п’ятниць',
+  'субот',
+  'неділь',
+];
+
 export const uk: Dictionary = {
   errors: {
     VALIDATION_FAILED: 'Деякі поля потребують виправлення.',
@@ -108,6 +137,30 @@ export const uk: Dictionary = {
     cancelBooking: 'Скасувати',
     cancelling: 'Скасування…',
     cancelled: (title) => `Скасовано «${title}»`,
+
+    repeatWeekly: 'Повторювати щотижня',
+    times: 'Разів',
+    seriesSummary: (weekday, first, last) => `${weekday} · ${first} → ${last}`,
+    submitSeries: (count) => `Забронювати ${count} ${countForm(count, 'раз', 'рази', 'разів')}`,
+    createdSeries: (count) =>
+      `Створено ${count} ${countForm(count, 'бронювання', 'бронювання', 'бронювань')}`,
+    seriesTaken: (count, weekday) =>
+      `${COUNT_WORDS[count - 1] ?? count} з тих ${WEEKDAY_PLURALS[weekday - 1] ?? ''} ` +
+      `${count === 1 ? 'зайнятий' : 'зайняті'}. Нічого не заброньовано.`,
+    seriesRace: 'Хтось зайняв слот, поки ви думали. Спробуйте ще раз.',
+    seriesOutsideHours: 'Деякі з цих дат не потрапляють у робочі години.',
+    conflictLine: (date, time, title) =>
+      title === null ? `${date} · ${time}` : `${date} · ${time} — ${title}`,
+    cancelScope: 'Що скасувати',
+    cancelScopeOne: 'Тільки це',
+    cancelScopeSeries: (count) =>
+      count === 1
+        ? 'Це і одне наступне'
+        : `Це і ${count} ${countForm(count, 'наступне', 'наступні', 'наступних')}`,
+    cancelSeries: (count) =>
+      `Скасувати ${count} ${countForm(count, 'бронювання', 'бронювання', 'бронювань')}`,
+    cancelledSeries: (count) =>
+      `Скасовано ${count} ${countForm(count, 'бронювання', 'бронювання', 'бронювань')}`,
   },
 
   verify: {
@@ -137,7 +190,8 @@ export const uk: Dictionary = {
 
   notifications: {
     label: 'Сповіщення',
-    unreadLabel: (unread) => `Сповіщення, ${unread} ${unreadForm(unread)}`,
+    unreadLabel: (unread) =>
+      `Сповіщення, ${unread} ${countForm(unread, 'непрочитане', 'непрочитані', 'непрочитаних')}`,
     title: 'Сповіщення',
     empty: 'Сповіщень немає.',
     // «Кімнату Аїд одразу зайнято», а не «Аїд одразу зайнята»: назви кімнат не відмінюються
@@ -181,10 +235,11 @@ export const uk: Dictionary = {
     scheduleError: 'Не вдалося завантажити розклад',
     scheduleErrorDetail: 'Сервер не відповів. Ваша сесія все ще активна — нічого не втрачено.',
     tryAgain: 'Спробувати ще раз',
-    bookingLabel: (title, author, start, end) =>
-      `${title}, заброньовано ${author}, з ${start} до ${end}`,
-    cancelableBookingLabel: (title, start, end) =>
-      `${title}, ваше бронювання, з ${start} до ${end}. Натисніть, щоб скасувати.`,
+    bookingLabel: (title, author, start, end, weekly) =>
+      `${title}, заброньовано ${author}, з ${start} до ${end}${weekly ? ', щотижня' : ''}`,
+    cancelableBookingLabel: (title, start, end, weekly) =>
+      `${title}, ваше бронювання, з ${start} до ${end}${weekly ? ', щотижня' : ''}. ` +
+      'Натисніть, щоб скасувати.',
     shiftedDayLabel: (shift) => (shift > 0 ? 'плюс один день' : 'мінус один день'),
     viewSwitch: 'Вигляд сітки',
     viewWeek: 'Тиждень',
@@ -210,6 +265,8 @@ export const uk: Dictionary = {
     goToSchedule: 'Перейти до розкладу',
     rowLabel: (title, room, day, time) => `${title}, ${room}, ${day}, ${time}`,
     cancel: 'Скасувати',
+    seriesPosition: (position, total) => `Входження ${position} з ${total}, щотижня`,
+    seriesMember: 'Частина щотижневої серії',
     loadMore: 'Завантажити ще',
     loadingMore: 'Завантаження…',
     loadMoreFailed: 'Не вдалося завантажити ще бронювання. Спробуйте ще раз.',

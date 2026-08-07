@@ -1553,6 +1553,21 @@ html[data-room-rail='collapsed'] .room-rail:not(.room-rail--filter-active) .capa
   white-space: nowrap;
 }
 
+/* A series occurrence carries the repeat glyph and nothing else: no second fill, no second
+   border. Those two already mean yours and someone else's, and a chip cannot say three
+   things with two properties. The title reserves the width so it never runs under it. */
+.booking-card__repeat {
+  position: absolute;
+  top: 4px;
+  right: 5px;
+  color: currentcolor;
+  opacity: 0.75;
+}
+
+.booking-card--weekly strong {
+  padding-right: 15px;
+}
+
 .booking-card--own {
   border-color: var(--color-accent-border);
   background: var(--color-accent-soft);
@@ -1722,6 +1737,36 @@ html[data-room-rail='collapsed'] .room-rail:not(.room-rail--filter-active) .capa
   text-align: right;
 }
 
+/* How much of a series goes, offered only when there is something to choose between. The
+   same sunken panel as the details above it, because it is still describing the act rather
+   than performing it — the buttons below do that. */
+.cancel-scope {
+  display: grid;
+  gap: var(--s2);
+  margin: 0 0 var(--s4);
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-2);
+  background: var(--color-sunken);
+}
+
+.cancel-scope__option {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  color: var(--color-ink);
+  font-size: var(--text-14);
+  cursor: pointer;
+}
+
+.cancel-scope__option input {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  accent-color: var(--color-accent);
+  cursor: inherit;
+}
+
 .cancel-warning {
   margin: 0 0 var(--s4);
   color: var(--color-muted);
@@ -1775,6 +1820,137 @@ html[data-room-rail='collapsed'] .room-rail:not(.room-rail--filter-active) .capa
 .dialog-field :is(select, input):disabled {
   color: var(--color-muted);
   background: var(--color-hairline-soft);
+}
+
+/* The repeat control, between the title and the day. Its own box is drawn by the checkbox
+   alone: the row underneath is indented instead, so the indent is what says the count
+   belongs to the checkbox above it. */
+.repeat-control {
+  display: grid;
+  gap: 10px;
+}
+
+.repeat-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  color: var(--color-ink);
+  font-size: var(--text-14);
+  cursor: pointer;
+}
+
+/* The native input keeps the keyboard and the label association and gives up the drawing:
+   the box beside it is the one the canon specifies, and it reuses the `check` glyph rather
+   than adding a tenth icon as a background image. */
+.repeat-toggle input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.repeat-toggle__box {
+  display: flex;
+  width: 16px;
+  height: 16px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--color-line);
+  border-radius: 4px;
+  color: var(--color-surface);
+  background: var(--color-surface);
+}
+
+.repeat-toggle input:checked + .repeat-toggle__box {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+}
+
+.repeat-toggle input:focus-visible + .repeat-toggle__box {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.repeat-toggle input:disabled + .repeat-toggle__box {
+  opacity: 0.5;
+}
+
+.repeat-detail {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  margin-left: var(--s5);
+}
+
+.repeat-detail__count {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  color: var(--color-muted);
+  font-size: var(--text-12);
+  font-weight: 600;
+}
+
+.repeat-detail__count select {
+  min-height: 36px;
+  padding: 0 8px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-1);
+  color: var(--color-ink);
+  background: var(--color-surface);
+  font-family: var(--font-mono);
+  font-size: var(--text-14);
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+}
+
+.repeat-detail__count select:focus {
+  border-color: var(--color-accent);
+}
+
+.repeat-detail__count select:disabled {
+  color: var(--color-muted);
+  background: var(--color-hairline-soft);
+}
+
+/* The weekday, the first date, the last one — the two facts a reader cannot compute in
+   their head, and never anything the form already shows them. */
+.repeat-detail__summary {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-muted);
+  font-size: var(--text-12);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A refusal about dates is a list, and a list is not a toast: it stays in the dialog, above
+   the buttons, with the draft still under it. */
+.series-refusal {
+  margin: 0;
+  padding: var(--s3) 14px;
+  border: 1px solid var(--color-danger-border);
+  border-radius: var(--radius-1);
+  background: var(--color-danger-soft);
+}
+
+.series-refusal__text {
+  margin: 0;
+  color: var(--color-danger);
+  font-size: var(--text-14);
+  line-height: var(--text-14--line-height);
+}
+
+.series-refusal__dates {
+  display: grid;
+  gap: 2px;
+  margin: var(--s2) 0 0;
+  padding: 0;
+  color: var(--color-ink-2);
+  font-size: var(--text-12);
+  list-style: none;
 }
 
 /* The sentence that disables the primary, beside the primary. A left rule instead of a box:
@@ -2012,14 +2188,39 @@ html[data-room-rail='collapsed'] .room-rail:not(.room-rail--filter-active) .capa
   margin: 0;
 }
 
+/* The hairline belongs to the row rather than to the link inside it, so a series tag beside
+   the link sits above the same line the text does. */
+.past-line {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  border-bottom: 1px solid var(--color-hairline);
+}
+
 .past-row {
   display: grid;
+  flex: 1;
+  min-width: 0;
   gap: 2px;
   padding: 10px 2px;
-  border-bottom: 1px solid var(--color-hairline);
   color: inherit;
   font-weight: 400;
   text-decoration: none;
+}
+
+/* The glyph, and beside it where this occurrence falls in the series it was created as.
+   Bordered and mono, like every other machine-shaped value in the product; it never takes
+   the accent, because a series is not a state of ownership. */
+.series-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  padding: 3px 8px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-1);
+  color: var(--color-muted);
+  font-size: var(--text-12);
 }
 
 .past-row:hover .past-row__title {

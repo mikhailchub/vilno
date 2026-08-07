@@ -12,6 +12,14 @@ export const createBookingBodySchema = z.object({
   endAt: isoInstantSchema,
 });
 
+// How much of a series a cancellation takes with it (§14, no. 8). "occurrence" is the
+// default in the schema as well as in the dialog: the narrower, reversible act is what an
+// unqualified DELETE means, so an old client — or a curl without the parameter — cancels one
+// booking rather than a quarter of them.
+export const CANCEL_SCOPES = ['occurrence', 'series'] as const;
+export type CancelScope = (typeof CANCEL_SCOPES)[number];
+export const cancelScopeSchema = z.enum(CANCEL_SCOPES).default('occurrence');
+
 /** Parsed form: instants are Dates. */
 export type CreateBookingBody = z.infer<typeof createBookingBodySchema>;
 /** Wire form: instants are ISO strings. */
@@ -26,4 +34,6 @@ export interface BookingView {
   readonly startAt: Date;
   readonly endAt: Date;
   readonly authorName: string;
+  /** The weekly series this occurrence belongs to, or null for an ordinary booking. */
+  readonly seriesId: string | null;
 }

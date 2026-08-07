@@ -1,8 +1,8 @@
 import 'server-only';
 
-import { and, asc, desc, eq, gt, lt, lte, or } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, lt, lte, or, sql } from 'drizzle-orm';
 
-import type { BookingView, CreateBookingBody } from '@/contracts/booking';
+import type { BookingView, CancelScope, CreateBookingBody } from '@/contracts/booking';
 import {
   DURATION_MAX_MINUTES,
   DURATION_MIN_MINUTES,
@@ -11,10 +11,11 @@ import {
 } from '@/contracts/limits';
 import { encodeCursor, type MyBookingsPage, type MyBookingsQuery } from '@/contracts/my-bookings';
 import { checkBookingRules, type BookingRuleCode } from '@/domain/booking-rules';
-import { nowUtc, OFFICE_TZ, SLOT_MIN } from '@/domain/time';
+import { seriesPositionOf } from '@/domain/series';
+import { nowUtc, officeDateOf, OFFICE_TZ, SLOT_MIN } from '@/domain/time';
 
 import { db } from '../db/client';
-import { bookings, rooms } from '../db/schema';
+import { bookings, bookingSeries, rooms } from '../db/schema';
 import { ApiError } from '../http/errors';
 import type { AuthUser } from './auth';
 import { assertEmailVerified } from './verification';
@@ -33,6 +34,26 @@ const RULE_MESSAGES: Record<BookingRuleCode, string> = {
   IN_THE_PAST: 'A booking starts in the future.',
 };
 
+/** The same sentence wherever a pure invariant is refused, single booking or series. */
+export function ruleMessage(code: BookingRuleCode): string {
+  return RULE_MESSAGES[code];
+}
+
+/**
+ * How many occurrences of the same series come after this one and have not ended yet — the
+ * number a `scope=series` cancellation is about, and what its button has to say before the
+ * reader presses it. Zero for a booking that is not part of a series, since nothing joins.
+ *
+ * A correlated count rather than a join: at most one row per booking on screen, served by
+ * bookings_series_start_idx, and it keeps the outer query a plain range read.
+ */
+export const seriesFollowingCount = sql<number>`(
+  select count(*)::int from ${bookings} as later
+   where later.series_id = ${bookings.seriesId}
+     and later.start_at > ${bookings.startAt}
+     and later.end_at > now()
+)`;
+
 /**
  * Both routes to a taken slot answer identically: the pre-flight SELECT that catches the
  * ordinary case, and the exclusion constraint that catches the race. The client cannot tell
@@ -49,7 +70,7 @@ function slotTaken(): ApiError {
  * re-throws driver errors inside its own, so the SQLSTATE is read along the cause chain
  * rather than off the top-level error.
  */
-function isExclusionViolation(error: unknown): boolean {
+export function isExclusionViolation(error: unknown): boolean {
   let current: unknown = error;
   for (let depth = 0; depth < 4 && typeof current === 'object' && current !== null; depth += 1) {
     if ((current as { code?: unknown }).code === EXCLUSION_VIOLATION) {
@@ -80,8 +101,8 @@ export async function createBooking(
 
   const [violation] = checkBookingRules(input);
   if (violation !== undefined) {
-    throw new ApiError(violation.code, RULE_MESSAGES[violation.code], {
-      [violation.field]: RULE_MESSAGES[violation.code],
+    throw new ApiError(violation.code, ruleMessage(violation.code), {
+      [violation.field]: ruleMessage(violation.code),
     });
   }
 
@@ -129,6 +150,7 @@ export async function createBooking(
         title: bookings.title,
         startAt: bookings.startAt,
         endAt: bookings.endAt,
+        seriesId: bookings.seriesId,
       });
   } catch (error) {
     if (isExclusionViolation(error)) {
@@ -145,18 +167,89 @@ export async function createBooking(
 }
 
 /**
- * Cancels one booking. Ownership and existence are settled by the DELETE itself (§8.1): the
- * WHERE clause carries both `id` and `user_id`, so a foreign booking simply matches no row
- * and the two failure cases are told apart only on that miss, with one follow-up SELECT that
- * never runs on the success path.
+ * Where one of the actor's own bookings sits in a series, or null when it sits in none — and
+ * also when the booking is not theirs or not there, because both of those are answered by
+ * the DELETE below, which is where authorisation stays.
  */
-export async function cancelBooking(actor: AuthUser, bookingId: string): Promise<void> {
-  const [deleted] = await db()
-    .delete(bookings)
+async function ownSeriesPlace(
+  actor: AuthUser,
+  bookingId: string,
+): Promise<{ seriesId: string; startAt: Date } | null> {
+  const [row] = await db()
+    .select({ seriesId: bookings.seriesId, startAt: bookings.startAt })
+    .from(bookings)
     .where(and(eq(bookings.id, bookingId), eq(bookings.userId, actor.id)))
-    .returning({ id: bookings.id });
-  if (deleted !== undefined) {
-    return;
+    .limit(1);
+  return row === undefined || row.seriesId === null
+    ? null
+    : { seriesId: row.seriesId, startAt: row.startAt };
+}
+
+/**
+ * Drops a series once its last occurrence has gone.
+ *
+ * The cascade only runs the other way — dropping a series takes its bookings with it — so
+ * without this a series whose every occurrence was cancelled would sit in the table forever,
+ * unreachable by any query the product makes and growing with every cancellation. Two
+ * simultaneous cancellations may both reach here; the NOT EXISTS makes the loser a no-op,
+ * and no path adds an occurrence to an existing series, so nothing can be orphaned the other
+ * way round.
+ */
+async function dropEmptySeries(ids: readonly string[]): Promise<void> {
+  await db()
+    .delete(bookingSeries)
+    .where(
+      and(
+        inArray(bookingSeries.id, ids),
+        sql`not exists (
+          select 1 from ${bookings} where ${bookings.seriesId} = ${bookingSeries.id}
+        )`,
+      ),
+    );
+}
+
+/**
+ * Cancels one booking, or a booking and the occurrences still ahead of it. Ownership and
+ * existence are settled by the DELETE itself (§8.1): the WHERE clause carries both `id` and
+ * `user_id`, so a foreign booking simply matches no row and the two failure cases are told
+ * apart only on that miss, with one follow-up SELECT that never runs on the success path.
+ *
+ * `scope=series` widens the WHERE and nothing else. It takes this occurrence and the ones
+ * after it — the same set the dialog counted before the reader pressed the button — never an
+ * earlier Tuesday the reader is still keeping, and never one that has already ended. Both
+ * bounds are inside the statement rather than in a second query, so there is no window in
+ * which the set could change under it. Returns how many rows went.
+ */
+export async function cancelBooking(
+  actor: AuthUser,
+  bookingId: string,
+  scope: CancelScope = 'occurrence',
+): Promise<number> {
+  // Only the wider scope pays for the extra read, and a booking that turns out to belong to
+  // no series falls back to the single-statement path it would have taken anyway.
+  const place = scope === 'series' ? await ownSeriesPlace(actor, bookingId) : null;
+  const targets =
+    place === null
+      ? eq(bookings.id, bookingId)
+      : or(
+          eq(bookings.id, bookingId),
+          and(
+            eq(bookings.seriesId, place.seriesId),
+            gt(bookings.startAt, place.startAt),
+            gt(bookings.endAt, nowUtc()),
+          ),
+        );
+
+  const deleted = await db()
+    .delete(bookings)
+    .where(and(eq(bookings.userId, actor.id), targets))
+    .returning({ id: bookings.id, seriesId: bookings.seriesId });
+  if (deleted.length > 0) {
+    const emptied = [...new Set(deleted.map((row) => row.seriesId))].filter(
+      (id): id is string => id !== null,
+    );
+    if (emptied.length > 0) await dropEmptySeries(emptied);
+    return deleted.length;
   }
 
   const [existing] = await db()
@@ -204,9 +297,16 @@ export async function listMyBookings(
       title: bookings.title,
       startAt: bookings.startAt,
       endAt: bookings.endAt,
+      seriesId: bookings.seriesId,
+      seriesFirstOfficeDate: bookingSeries.firstOfficeDate,
+      seriesTotal: bookingSeries.occurrences,
+      seriesFollowing: seriesFollowingCount,
     })
     .from(bookings)
     .innerJoin(rooms, eq(bookings.roomId, rooms.id))
+    // Left, because most bookings are not part of anything: the join adds the two facts the
+    // series tag needs and leaves every other row exactly as it was.
+    .leftJoin(bookingSeries, eq(bookings.seriesId, bookingSeries.id))
     .where(and(eq(bookings.userId, actor.id), withinScope, afterCursor))
     .orderBy(
       upcoming ? asc(bookings.startAt) : desc(bookings.startAt),
@@ -215,10 +315,28 @@ export async function listMyBookings(
     .limit(query.limit + 1);
 
   const hasMore = rows.length > query.limit;
-  const items = hasMore ? rows.slice(0, query.limit) : rows;
-  const last = items.at(-1);
+  const page = hasMore ? rows.slice(0, query.limit) : rows;
+  const last = page.at(-1);
   const nextCursor =
     hasMore && last !== undefined ? encodeCursor({ startAt: last.startAt, id: last.id }) : null;
+
+  // Which occurrence this is comes out of the office calendar, not out of a count of rows:
+  // the anchor and the interval are all it takes, and a cancelled Tuesday leaves the numbers
+  // of the Tuesdays after it alone (§14, no. 8).
+  const items = page.map(
+    ({ seriesId, seriesFirstOfficeDate, seriesTotal, seriesFollowing, ...booking }) => ({
+      ...booking,
+      series:
+        seriesId === null || seriesFirstOfficeDate === null || seriesTotal === null
+          ? null
+          : {
+              id: seriesId,
+              position: seriesPositionOf(seriesFirstOfficeDate, officeDateOf(booking.startAt)),
+              total: seriesTotal,
+              following: seriesFollowing,
+            },
+    }),
+  );
 
   return { items, nextCursor };
 }

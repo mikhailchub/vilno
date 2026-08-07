@@ -29,6 +29,13 @@
       "when": 1753900300000,
       "tag": "0003_notifications",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1753900400000,
+      "tag": "0004_recurring_bookings",
+      "breakpoints": true
     }
   ]
 }

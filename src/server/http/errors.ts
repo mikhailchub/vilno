@@ -2,7 +2,7 @@ import 'server-only';
 
 import type { z } from 'zod';
 
-import { ERROR_STATUS, type ErrorCode } from '@/contracts/error-codes';
+import { ERROR_STATUS, type ErrorCode, type ErrorConflict } from '@/contracts/error-codes';
 
 /**
  * The one error a service or an adapter throws. It carries a code from the closed contract
@@ -19,18 +19,25 @@ export class ApiError extends Error {
    * itself would drift away from the one the server is keeping.
    */
   readonly retryAfterSeconds: number | undefined;
+  /**
+   * The dates the refusal is about, for a request that covered several of them. A series is
+   * accepted or refused whole (§7), so its refusal is a list rather than a field.
+   */
+  readonly conflicts: readonly ErrorConflict[] | undefined;
 
   constructor(
     code: ErrorCode,
     message: string,
     fieldErrors?: Record<string, string>,
     retryAfterSeconds?: number,
+    conflicts?: readonly ErrorConflict[],
   ) {
     super(message);
     this.name = 'ApiError';
     this.code = code;
     this.fieldErrors = fieldErrors;
     this.retryAfterSeconds = retryAfterSeconds;
+    this.conflicts = conflicts;
   }
 
   get status(): number {
@@ -67,6 +74,7 @@ export function errorResponse(error: ApiError): Response {
         code: error.code,
         message: error.message,
         ...(error.fieldErrors === undefined ? {} : { fieldErrors: error.fieldErrors }),
+        ...(error.conflicts === undefined ? {} : { conflicts: error.conflicts }),
       },
     },
     { status: error.status, headers },

@@ -80,6 +80,15 @@ export function addOfficeDays(date: OfficeDate, days: number): OfficeDate {
   return isoDateOf(officeMidnight(date).plus({ days }));
 }
 
+/**
+ * Whole office-calendar days from one date to another; negative when `to` comes first.
+ * Calendar days, not 86 400-second blocks — the week containing a daylight-saving change
+ * still holds seven of them.
+ */
+export function officeDaysBetween(from: OfficeDate, to: OfficeDate): number {
+  return Math.round(officeMidnight(to).diff(officeMidnight(from), 'days').days);
+}
+
 export function officeWorkingWindow(date: OfficeDate): { start: Date; end: Date } {
   return { start: officeMinuteOf(date, WORK_START_MIN), end: officeMinuteOf(date, WORK_END_MIN) };
 }
