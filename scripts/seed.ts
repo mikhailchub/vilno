@@ -25,7 +25,7 @@ interface SeedUser {
   readonly password: string;
 }
 
-interface DemoBooking {
+export interface DemoBooking {
   readonly roomSlug: string;
   readonly userEmail: string;
   readonly title: string;
@@ -100,7 +100,7 @@ function demoSeries(tuesday: OfficeDate): DemoSeries {
   };
 }
 
-function demoBookings(now: Date): { series: DemoSeries[]; bookings: DemoBooking[] } {
+export function demoBookings(now: Date): { series: DemoSeries[]; bookings: DemoBooking[] } {
   const week = officeWeek(now);
   const monday = required(week[0], 'current Monday');
   const tuesday = required(week[1], 'current Tuesday');
@@ -188,34 +188,44 @@ function demoBookings(now: Date): { series: DemoSeries[]; bookings: DemoBooking[
 
   const today = officeDateOf(now);
   const localNow = toOfficeLocal(now);
-  if (localNow.weekday <= 5) {
-    bookings.push(
-      {
-        roomSlug: 'scheria',
-        userEmail: SEED_USERS[0]!.email,
-        title: 'Morning assembly on Scheria',
-        date: today,
-        startMinute: 9 * 60,
-        endMinute: 9 * 60 + 30,
-      },
-      {
-        roomSlug: 'ogygia',
-        userEmail: SEED_USERS[1]!.email,
-        title: 'Midday island stand-up',
-        date: today,
-        startMinute: 12 * 60,
-        endMinute: 12 * 60 + 30,
-      },
-      {
-        roomSlug: 'troy',
-        userEmail: SEED_USERS[0]!.email,
-        title: 'Evening fleet sync',
-        date: today,
-        startMinute: 17 * 60,
-        endMinute: 17 * 60 + 30,
-      },
-    );
-  }
+  // Three half hours across three rooms, and the only one-slot spans in the current week —
+  // the width at which a card drops its meta line and carries the whole booking in its
+  // accessible name.
+  //
+  // They belong on the column the reader lands on, which on a weekday is today's. At the
+  // weekend there is no such column: Saturday and Sunday collapse to a strip of date, because
+  // nothing is bookable in them. So they fall back to the Friday that just passed, which is
+  // still inside the current week. The reader keeps a populated column either way, and the
+  // demo set stops depending on which day of the week the seed happened to run — it used to
+  // be three rows shorter every weekend, which quietly made a working product look thinner
+  // and left the compact card with nothing behind it.
+  const dayInFocus = localNow.weekday <= 5 ? today : friday;
+  bookings.push(
+    {
+      roomSlug: 'scheria',
+      userEmail: SEED_USERS[0]!.email,
+      title: 'Morning assembly on Scheria',
+      date: dayInFocus,
+      startMinute: 9 * 60,
+      endMinute: 9 * 60 + 30,
+    },
+    {
+      roomSlug: 'ogygia',
+      userEmail: SEED_USERS[1]!.email,
+      title: 'Midday island stand-up',
+      date: dayInFocus,
+      startMinute: 12 * 60,
+      endMinute: 12 * 60 + 30,
+    },
+    {
+      roomSlug: 'troy',
+      userEmail: SEED_USERS[0]!.email,
+      title: 'Evening fleet sync',
+      date: dayInFocus,
+      startMinute: 17 * 60,
+      endMinute: 17 * 60 + 30,
+    },
+  );
 
   // One title for four rows, because that is what a series is: the position a reader sees
   // beside each of them comes from the series row, not from the name of the meeting.
