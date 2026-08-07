@@ -141,3 +141,19 @@ export function client(): Client {
 export function uniqueEmail(prefix = 'user'): string {
   return `${prefix}.${crypto.randomUUID()}@example.test`;
 }
+
+/**
+ * Follows the confirmation link a registration handed back, which is what every test that
+ * goes on to book has to do while EMAIL_VERIFICATION=dev: invariant 11 refuses an
+ * unconfirmed account (§14, no. 6).
+ *
+ * `undefined` is not a failure — that is what the bonus being switched off looks like, and a
+ * suite that insisted on the link would fail against a perfectly correct `off` deployment.
+ * Returns the status so a caller can assert on it.
+ */
+export async function confirmEmail(api: Client, verifyUrl: string | undefined): Promise<number> {
+  if (verifyUrl === undefined) return 200;
+  const token = new URL(verifyUrl, BASE_URL).searchParams.get('token');
+  const result = await api.post('/api/auth/verify', { body: { token } });
+  return result.status;
+}

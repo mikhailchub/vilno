@@ -117,7 +117,8 @@ body {
 
 .home-shell h1,
 .dashboard-shell h1,
-.auth-form h1 {
+.auth-form h1,
+.verify-panel h1 {
   margin: 8px 0 16px;
   font-size: var(--text-36);
   letter-spacing: -0.02em;
@@ -240,6 +241,42 @@ body {
 
 .form-error {
   margin: -4px 0 0;
+}
+
+/* /verify. One card, one sentence, one button, in the shell the auth screens already use —
+   a second card system for a single screen is the drift that was just cleaned out. */
+.verify-panel__lede {
+  margin: 0 0 18px;
+  color: var(--color-ink-2);
+  font-size: var(--text-16);
+}
+
+.verify-panel__action {
+  display: inline-flex;
+  width: 100%;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 18px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-1);
+  color: var(--color-surface);
+  background: var(--color-accent);
+  font-size: var(--text-14);
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.verify-panel__action:hover:not(:disabled) {
+  color: var(--color-surface);
+  background: var(--color-accent-strong);
+}
+
+.verify-panel__action:disabled {
+  cursor: wait;
+  opacity: 0.7;
 }
 
 .auth-switch {
@@ -380,6 +417,15 @@ select {
   opacity: 0.7;
 }
 
+/* Disabled because a rule refuses it, not because a request is in flight: it loses the
+   accent, since accent means yours, now or selected, and this is none of the three. The
+   sentence that disables it sits directly above. */
+.primary-button--blocked:disabled {
+  background: var(--color-muted);
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
 .text-button {
   padding: 0;
   border: 0;
@@ -510,6 +556,96 @@ select {
   color: var(--color-ink);
   font-size: var(--text-14);
   text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The verification band, between the two header bands and the only warning-coloured surface
+   in the product. It is rendered or it is not: an address that has been confirmed leaves no
+   placeholder and no reserved height behind. */
+.verify-band {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  margin-bottom: var(--s3);
+  padding: 10px var(--s4);
+  border: 1px solid var(--color-warning-border);
+  border-radius: var(--radius-1);
+  background: var(--color-warning-soft);
+  flex-wrap: wrap;
+}
+
+/* What is wrong, as one item: it takes the row's spare width and gives it back before
+   either action has to move. */
+.verify-band__message {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  gap: var(--s3);
+}
+
+.verify-band__icon {
+  flex: none;
+  color: var(--color-warning);
+}
+
+.verify-band__text {
+  color: var(--color-ink-2);
+  font-size: var(--text-14);
+}
+
+/* The address is the one thing here that is machine-shaped, so it is mono like every other
+   such value. It gives up width twice as fast as the sentence and truncates rather than
+   wrapping: an address cut short still identifies the account, a sentence cut short does
+   not. */
+.verify-band__address {
+  overflow: hidden;
+  min-width: 0;
+  flex: 0 2 auto;
+  color: var(--color-warning);
+  font-size: var(--text-12);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.verify-band__link {
+  flex: none;
+  font-size: var(--text-14);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.verify-band__resend {
+  height: 32px;
+  flex: none;
+  padding: 0 var(--s3);
+  border: 1px solid var(--color-warning-border);
+  border-radius: var(--radius-1);
+  color: var(--color-warning);
+  background: transparent;
+  font-size: var(--text-14);
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.verify-band__resend:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+
+/* The countdown replaces the button rather than greying it: same height, same box, so the
+   row does not reflow when the two swap. */
+.verify-band__countdown {
+  display: flex;
+  height: 32px;
+  flex: none;
+  align-items: center;
+  padding: 0 var(--s3);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-1);
+  color: var(--color-faint);
+  font-size: var(--text-12);
   white-space: nowrap;
 }
 
@@ -1469,6 +1605,34 @@ html[data-room-rail='collapsed'] .room-rail:not(.room-rail--filter-active) .capa
   background: var(--color-hairline-soft);
 }
 
+/* The sentence that disables the primary, beside the primary. A left rule instead of a box:
+   the band above already carries the icon and the fill, and a second warning surface in one
+   view is one too many. */
+.verify-block {
+  margin: 0 0 var(--s3);
+  padding: var(--s2) 10px;
+  border-left: 2px solid var(--color-warning-border);
+  color: var(--color-warning);
+  font-size: var(--text-12);
+}
+
+.verify-block__action {
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: transparent;
+  font-size: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.verify-block__action:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+
 .dialog-actions {
   display: flex;
   justify-content: flex-end;
@@ -1507,6 +1671,12 @@ html[data-room-rail='collapsed'] .room-rail:not(.room-rail--filter-active) .capa
   background: var(--color-accent-soft);
 }
 
+.toast--warning {
+  border-color: var(--color-warning-border);
+  color: var(--color-warning);
+  background: var(--color-warning-soft);
+}
+
 .toast--danger {
   border-color: var(--color-danger-border);
   color: var(--color-danger);
@@ -1514,14 +1684,14 @@ html[data-room-rail='collapsed'] .room-rail:not(.room-rail--filter-active) .capa
 }
 
 .toast__dismiss {
+  display: grid;
   flex: none;
   padding: 0;
   border: 0;
   color: inherit;
   background: transparent;
-  font-size: var(--text-16);
-  line-height: 1;
   cursor: pointer;
+  place-items: center;
 }
 
 .schedule-grid--skeleton .day-head span,
@@ -1721,7 +1891,8 @@ html[data-room-rail='collapsed'] .room-rail:not(.room-rail--filter-active) .capa
 @media (max-width: 640px) {
   /* The auth headline is the one page title that drops a step on a narrow screen: the card it
      sits in is 440px at most, and 36px of "Створення акаунту" wraps inside it. */
-  .auth-form h1 {
+  .auth-form h1,
+  .verify-panel h1 {
     font-size: var(--text-28);
     line-height: var(--text-28--line-height);
   }
@@ -1775,6 +1946,21 @@ html[data-room-rail='collapsed'] .room-rail:not(.room-rail--filter-active) .capa
     height: 1px;
     overflow: hidden;
     clip-path: inset(50%);
+  }
+
+  /* The band becomes two lines: what is wrong on the first, what to do about it on the
+     second, pushed to the right where a thumb is. */
+  .verify-band {
+    gap: var(--s2) 10px;
+    padding: var(--s2) var(--s3);
+  }
+
+  .verify-band__message {
+    flex-basis: 100%;
+  }
+
+  .verify-band__link {
+    margin-left: auto;
   }
 
   .locale-switcher__long {

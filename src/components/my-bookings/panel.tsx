@@ -7,7 +7,7 @@ import {
   requestCancelBooking,
   type CancelTarget,
 } from '@/components/booking/cancel-booking';
-import { ToastViewport, useToasts } from '@/components/ui/toast';
+import { useToasts } from '@/components/ui/toast';
 import { MY_BOOKINGS_PAGE_SIZE_DEFAULT } from '@/contracts/limits';
 import {
   myBookingsPageSchema,
@@ -90,7 +90,7 @@ export function MyBookingsPanel({
   locale: Locale;
 }) {
   const dict = getDictionary(locale);
-  const { toasts, push, dismiss } = useToasts();
+  const { push } = useToasts();
   const [items, setItems] = useState(initialItems);
   const [cursor, setCursor] = useState(initialCursor);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -287,7 +287,6 @@ export function MyBookingsPanel({
           onClose={closeCancel}
         />
       )}
-      <ToastViewport toasts={toasts} onDismiss={dismiss} dismissLabel={dict.booking.dismiss} />
     </>
   );
 }

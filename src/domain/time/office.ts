@@ -139,6 +139,18 @@ export function durationMinutes(start: Date, end: Date): number {
   return (end.getTime() - start.getTime()) / 60_000;
 }
 
+export function durationSeconds(start: Date, end: Date): number {
+  return (end.getTime() - start.getTime()) / 1000;
+}
+
+/**
+ * An absolute shift, not a wall-clock one: a token that lasts an hour lasts an hour through
+ * a DST jump too, which is the opposite of what `officeMinuteOf` is for.
+ */
+export function addMinutes(instant: Date, minutes: number): Date {
+  return DateTime.fromJSDate(instant).plus({ minutes }).toJSDate();
+}
+
 export function isFuture(instant: Date): boolean {
   return instant.getTime() > nowUtc().getTime();
 }

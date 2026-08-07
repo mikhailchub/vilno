@@ -106,6 +106,36 @@ export const en = {
     cancelled: (title: string) => `Cancelled "${title}"`,
   },
 
+  // Email confirmation (§14, no. 6). The band's sentence names what is closed rather than
+  // what is wrong: an unconfirmed reader keeps the whole schedule and loses one verb.
+  verify: {
+    band: {
+      text: 'Confirm your email to make bookings.',
+      open: 'Open the link',
+      resend: 'Send again',
+      cooldown: (seconds: number) => `Send again in ${seconds} s`,
+      resent: 'A new link is in the band.',
+      tooSoon: 'Wait a minute before asking again.',
+      unreachable: 'Vilno could not be reached. Please try again.',
+    },
+    eyebrow: 'Vilno · account',
+    // The address is mono, like every other machine-shaped value in the product, so the lede
+    // is composed around it rather than handed over as one sentence.
+    confirmTitle: 'Confirm your email',
+    confirmLedeBefore: 'This confirms',
+    confirmLedeAfter: 'and returns you to the schedule.',
+    confirm: 'Confirm',
+    confirming: 'Confirming…',
+    expiredTitle: 'This link has expired',
+    expiredLede: 'Links last an hour. Nothing was lost — ask for another.',
+    sendNewLink: 'Send a new link',
+    signIn: 'Sign in',
+    confirmed: 'Email confirmed.',
+    // Inside the create dialog, beside the primary it disables.
+    blocked: 'Confirm your email first.',
+    blockedAction: 'Send the link again',
+  },
+
   schedule: {
     // Short day names ship with the dictionary rather than coming out of the runtime's
     // calendar data: that keeps both grids in one typographic register — sentence case in

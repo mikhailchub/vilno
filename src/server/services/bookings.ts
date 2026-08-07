@@ -17,6 +17,7 @@ import { db } from '../db/client';
 import { bookings, rooms } from '../db/schema';
 import { ApiError } from '../http/errors';
 import type { AuthUser } from './auth';
+import { assertEmailVerified } from './verification';
 
 /** SQLSTATE of an EXCLUDE constraint violation — the race path of §7, step 7. */
 const EXCLUSION_VIOLATION = '23P01';
@@ -72,6 +73,11 @@ export async function createBooking(
   actor: AuthUser,
   input: CreateBookingBody,
 ): Promise<BookingView> {
+  // Invariant 11, and first, in the order §7 fixes: who the actor is settles before what
+  // they asked for. An unconfirmed account is told that and nothing else, rather than being
+  // walked through the form's other complaints on the way to the same refusal.
+  assertEmailVerified(actor);
+
   const [violation] = checkBookingRules(input);
   if (violation !== undefined) {
     throw new ApiError(violation.code, RULE_MESSAGES[violation.code], {

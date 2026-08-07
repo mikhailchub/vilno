@@ -26,6 +26,13 @@ export const NAME_MAX_LENGTH = 80;
 export const MIN_SERIES_OCCURRENCES = 2;
 export const MAX_SERIES_OCCURRENCES = 12;
 
+// Email confirmation (§14, no. 6). An hour is long enough that a reader who wandered off
+// still has a working link, short enough that the sentence on the expired screen — "links
+// last an hour" — is worth saying. The resend limit is per user, not per address, because
+// asking again needs a session.
+export const VERIFICATION_TTL_MINUTES = 60;
+export const VERIFICATION_RESEND_COOLDOWN_SECONDS = 60;
+
 // /my-bookings page size: small enough to read at a glance, large enough that "load more"
 // stays rare for a normal history.
 export const MY_BOOKINGS_PAGE_SIZE_DEFAULT = 10;

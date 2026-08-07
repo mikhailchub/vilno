@@ -51,6 +51,41 @@ async function register(page: Page): Promise<void> {
 }
 
 /**
+ * What an unconfirmed reader meets when they click a free cell (§14, no. 6): the dialog still
+ * opens — finding out you cannot book after filling a form is worse than finding out inside
+ * it — and the sentence that disables the primary sits next to it. Needs a week with a free
+ * future cell in it, so it is called from one.
+ */
+async function expectBookingBlocked(page: Page): Promise<void> {
+  await page.locator('button.schedule-slot').first().click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.locator('.verify-block')).toContainText('Confirm your email first.');
+  await expect(dialog.getByRole('button', { name: 'Create booking' })).toBeDisabled();
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog).toHaveCount(0);
+}
+
+/**
+ * Confirming the address from the band the new account lands on. The link is in the
+ * interface and never in a log, so this is the reader's own route: one click to the card,
+ * one click to confirm, and the band is gone when the grid comes back.
+ */
+async function confirmEmailFromBand(page: Page): Promise<void> {
+  const band = page.locator('.verify-band');
+  await expect(band).toBeVisible();
+  // The band is the widest thing band one has ever carried; it wraps rather than scrolls.
+  await expectNoPageOverflowAt390px(page);
+
+  await band.getByRole('link', { name: 'Open the link' }).click();
+  await expect(page).toHaveURL(/\/verify\?token=/);
+  await page.getByRole('button', { name: 'Confirm' }).click();
+
+  await expect(page).toHaveURL(/\/rooms\/[0-9a-f-]+/);
+  await expect(page.locator('.toast', { hasText: 'Email confirmed.' })).toBeVisible();
+  await expect(page.locator('.verify-band')).toHaveCount(0);
+}
+
+/**
  * Two weeks on from today, reached the way a reader reaches it. Nothing is seeded that far
  * ahead in Ithaca, so every cell of the week is free and the run cannot collide with the
  * demo data or with the run before it.
@@ -112,6 +147,13 @@ for (const zone of ZONES) {
       await register(page);
       const roomPath = new URL(page.url()).pathname;
       await expect(page.getByRole('heading', { name: 'Ithaca' })).toBeVisible();
+
+      // 1b. Booking is the one thing closed to an unconfirmed account, and confirming is a
+      //     click away from the screen that says so. The refusal is checked on a week that
+      //     has free cells in it whatever the hour this suite runs at.
+      await twoWeeksAhead(page);
+      await expectBookingBlocked(page);
+      await confirmEmailFromBand(page);
 
       // 2. The grid is the office week drawn in the reader's own zone.
       await expect(page.locator('[data-timezone-state="resolved"]')).toContainText(zone.id);
@@ -204,6 +246,7 @@ test.describe('when the backend stops answering', () => {
 
     const title = `Storm at sea ${crypto.randomUUID().slice(0, 8)}`;
     await register(page);
+    await confirmEmailFromBand(page);
     await expect(page.locator('[data-timezone-state="resolved"]')).toContainText(ZONES[0].id);
     await twoWeeksAhead(page);
 

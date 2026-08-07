@@ -1,14 +1,19 @@
 'use client';
 
-import { useCallback, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from 'react';
 
-// Every mutation ends in a toast (§9.3): no action in the application is silent. The state
-// lives in a hook rather than a global store because the only thing that raises a toast is
-// the component that just mutated something, and it is still mounted when the answer lands.
+import { Icon } from './icon';
+
+// Every mutation ends in a toast (§9.3): no action in the application is silent.
+//
+// One queue per authenticated screen, held by a provider in the (app) layout rather than by
+// whichever component happens to be mutating. Two independent queues would each render their
+// own fixed viewport in the same corner, and the verification band and the booking dialog
+// can both speak on the same screen.
 
 const DISMISS_AFTER_MS = 6000;
 
-export type ToastTone = 'success' | 'danger';
+export type ToastTone = 'success' | 'warning' | 'danger';
 
 export interface Toast {
   readonly id: number;
@@ -22,7 +27,9 @@ export interface ToastQueue {
   dismiss(id: number): void;
 }
 
-export function useToasts(): ToastQueue {
+const ToastContext = createContext<ToastQueue | null>(null);
+
+function useQueue(): ToastQueue {
   const [toasts, setToasts] = useState<readonly Toast[]>([]);
   const lastId = useRef(0);
 
@@ -41,6 +48,35 @@ export function useToasts(): ToastQueue {
   );
 
   return { toasts, push, dismiss };
+}
+
+export function ToastProvider({
+  dismissLabel,
+  children,
+}: {
+  dismissLabel: string;
+  children: ReactNode;
+}) {
+  const queue = useQueue();
+  return (
+    <ToastContext.Provider value={queue}>
+      {children}
+      <ToastViewport toasts={queue.toasts} onDismiss={queue.dismiss} dismissLabel={dismissLabel} />
+    </ToastContext.Provider>
+  );
+}
+
+/**
+ * The queue for the screen. Nothing a consumer renders depends on it — the viewport belongs
+ * to the provider — so a component that uses it produces the same markup on the server and
+ * after hydration whatever the context holds.
+ */
+export function useToasts(): ToastQueue {
+  const queue = useContext(ToastContext);
+  if (queue === null) {
+    throw new Error('useToasts needs a ToastProvider above it');
+  }
+  return queue;
 }
 
 /**
@@ -67,7 +103,7 @@ export function ToastViewport({
             onClick={() => onDismiss(toast.id)}
             aria-label={dismissLabel}
           >
-            <span aria-hidden="true">×</span>
+            <Icon name="close" size={16} />
           </button>
         </div>
       ))}
