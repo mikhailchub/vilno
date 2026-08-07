@@ -15,7 +15,8 @@ import {
   type ReactNode,
 } from 'react';
 
-import { ToastViewport, useToasts } from '@/components/ui/toast';
+import { useToasts } from '@/components/ui/toast';
+import { useResendVerification } from '@/components/verify/use-resend';
 import { errorEnvelopeSchema, type ErrorCode } from '@/contracts/error-codes';
 import { DURATION_MAX_MINUTES, TITLE_MAX_LENGTH } from '@/contracts/limits';
 import { SLOT_MIN, type Locale } from '@/domain/time';
@@ -82,17 +83,20 @@ export function BookingComposer({
   roomName,
   days,
   locale,
+  emailUnconfirmed = false,
   children,
 }: {
   roomId: string;
   roomName: string;
   days: readonly DayOption[];
   locale: Locale;
+  /** Invariant 11 is going to refuse this reader; the dialog says so instead of finding out. */
+  emailUnconfirmed?: boolean;
   children: ReactNode;
 }) {
   const dict = getDictionary(locale);
   const router = useRouter();
-  const { toasts, push, dismiss } = useToasts();
+  const { push } = useToasts();
   const [draft, setDraft] = useState<Draft | null>(null);
   const [cancelTarget, setCancelTarget] = useState<CancelTarget | null>(null);
   const [cancelPending, setCancelPending] = useState(false);
@@ -163,6 +167,7 @@ export function BookingComposer({
           days={days}
           draft={draft}
           locale={locale}
+          emailUnconfirmed={emailUnconfirmed}
           onDraftChange={setDraft}
           onClose={() => setDraft(null)}
           onGridStale={refreshGrid}
@@ -183,7 +188,6 @@ export function BookingComposer({
           onClose={closeCancel}
         />
       )}
-      <ToastViewport toasts={toasts} onDismiss={dismiss} dismissLabel={dict.booking.dismiss} />
     </ComposerContext.Provider>
   );
 }
@@ -196,6 +200,7 @@ function CreateBookingDialog({
   days,
   draft,
   locale,
+  emailUnconfirmed,
   onDraftChange,
   onClose,
   onCreated,
@@ -206,6 +211,7 @@ function CreateBookingDialog({
   days: readonly DayOption[];
   draft: Draft;
   locale: Locale;
+  emailUnconfirmed: boolean;
   onDraftChange: (draft: Draft) => void;
   onClose: () => void;
   onCreated: (message: string) => void;
@@ -213,6 +219,9 @@ function CreateBookingDialog({
 }) {
   const dict = getDictionary(locale).booking;
   const errors = getDictionary(locale).errors;
+  const verify = getDictionary(locale).verify;
+  const { push } = useToasts();
+  const resend = useResendVerification(locale);
   const headingId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
   const titleRef = useRef<HTMLInputElement>(null);
@@ -279,6 +288,15 @@ function CreateBookingDialog({
   };
 
   const fail = (code: ErrorCode, fieldErrors: Record<string, string> | undefined) => {
+    // Invariant 11 refused after all — the address was confirmed when this screen rendered
+    // and is not now. The reader gets the sentence the disabled state would have carried,
+    // never the code (§16.4).
+    if (code === 'EMAIL_NOT_VERIFIED') {
+      push('warning', verify.blocked);
+      onGridStale();
+      return;
+    }
+
     const [field = 'form'] = Object.keys(fieldErrors ?? {});
     setFailure({ field, message: errors[code] });
     // Someone else took the slot while the form was open: the grid behind the dialog is
@@ -463,11 +481,36 @@ function CreateBookingDialog({
             </p>
           )}
 
+          {/* A disabled control in this product always has the reason for the disabling
+              beside it. No box and no icon: the band above is already carrying both, and a
+              second warning surface in the same view would be one too many (§16.4). */}
+          {emailUnconfirmed ? (
+            <p className="verify-block">
+              {verify.blocked}{' '}
+              {resend.remaining === null ? (
+                <button
+                  className="verify-block__action"
+                  type="button"
+                  onClick={resend.resend}
+                  disabled={resend.pending}
+                >
+                  {verify.blockedAction}
+                </button>
+              ) : (
+                <span className="tabular">{verify.band.cooldown(resend.remaining)}</span>
+              )}
+            </p>
+          ) : null}
+
           <div className="dialog-actions">
             <button className="ghost-button" type="button" onClick={onClose} disabled={pending}>
               {dict.cancel}
             </button>
-            <button className="primary-button" type="submit" disabled={pending}>
+            <button
+              className={`primary-button${emailUnconfirmed ? ' primary-button--blocked' : ''}`}
+              type="submit"
+              disabled={pending || emailUnconfirmed}
+            >
               {pending ? dict.submitting : dict.submit}
             </button>
           </div>

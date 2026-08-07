@@ -14,6 +14,7 @@ import { requirePageUser } from '@/server/http/require-user';
 import { resolveLocale } from '@/server/locale';
 import { listMyBookings } from '@/server/services/bookings';
 import { listRooms } from '@/server/services/rooms';
+import { verificationBandState } from '@/server/services/verification';
 import { resolveUserTimeZone } from '@/server/timezone';
 
 export const dynamic = 'force-dynamic';
@@ -89,7 +90,12 @@ export default async function MyBookingsPage({ searchParams }: MyBookingsPagePro
   return (
     <main className="app-page" key={timeZone ?? 'timezone-bootstrap'}>
       <TimezoneSync resolved={timeZone} />
-      <AppHeader locale={locale} userName={actor.name} active="my-bookings" />
+      <AppHeader
+        locale={locale}
+        userName={actor.name}
+        active="my-bookings"
+        verification={await verificationBandState(actor)}
+      />
       <section className="app-shell">
         <RoomRail
           rooms={visibleRooms}

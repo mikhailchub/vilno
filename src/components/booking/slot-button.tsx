@@ -2,6 +2,8 @@
 
 import type { ReactNode } from 'react';
 
+import { Icon } from '@/components/ui/icon';
+
 import { useComposer } from './create-booking';
 
 /**
@@ -33,6 +35,7 @@ export function SlotButton({
       onClick={() => composer?.openSlot(day, slot)}
       aria-label={label}
     >
+      <Icon name="plus" size={16} className="schedule-slot__plus" />
       {children}
     </button>
   );

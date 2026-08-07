@@ -10,7 +10,7 @@ import {
   type OfficeDate,
 } from '@/domain/time';
 
-import { client, uniqueEmail, type Client } from './support/client';
+import { client, confirmEmail, uniqueEmail, type Client } from './support/client';
 
 // The seeded demo user carries a deterministic block of past bookings (§11 seed script):
 // one per weekday across six complete weeks, always at least a week before the current one,
@@ -57,10 +57,11 @@ function at(date: OfficeDate, hour: number, minute = 0): string {
 
 async function signedIn(name: string): Promise<Client> {
   const api = client();
-  const created = await api.post('/api/auth/register', {
+  const created = await api.post<{ verifyUrl?: string }>('/api/auth/register', {
     body: { name, email: uniqueEmail(name.toLowerCase()), password: 'phaeacian-shoreline' },
   });
   expect(created.status).toBe(201);
+  expect(await confirmEmail(api, created.body.verifyUrl)).toBe(200);
   return api;
 }
 

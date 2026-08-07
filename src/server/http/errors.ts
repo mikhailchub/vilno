@@ -12,12 +12,25 @@ import { ERROR_STATUS, type ErrorCode } from '@/contracts/error-codes';
 export class ApiError extends Error {
   readonly code: ErrorCode;
   readonly fieldErrors: Record<string, string> | undefined;
+  /**
+   * How long the caller must wait, for the codes where that is part of the answer. It leaves
+   * as the `Retry-After` header rather than as a field of the envelope: a rate limit is a
+   * transport fact with a standard place to live, and a countdown the client invented for
+   * itself would drift away from the one the server is keeping.
+   */
+  readonly retryAfterSeconds: number | undefined;
 
-  constructor(code: ErrorCode, message: string, fieldErrors?: Record<string, string>) {
+  constructor(
+    code: ErrorCode,
+    message: string,
+    fieldErrors?: Record<string, string>,
+    retryAfterSeconds?: number,
+  ) {
     super(message);
     this.name = 'ApiError';
     this.code = code;
     this.fieldErrors = fieldErrors;
+    this.retryAfterSeconds = retryAfterSeconds;
   }
 
   get status(): number {
@@ -44,6 +57,10 @@ export function fieldErrorsOf(error: z.ZodError): Record<string, string> {
  * depends on a session must be uncacheable, and an error is no exception.
  */
 export function errorResponse(error: ApiError): Response {
+  const headers: Record<string, string> = { 'Cache-Control': 'no-store' };
+  if (error.retryAfterSeconds !== undefined) {
+    headers['Retry-After'] = String(error.retryAfterSeconds);
+  }
   return Response.json(
     {
       error: {
@@ -52,6 +69,6 @@ export function errorResponse(error: ApiError): Response {
         ...(error.fieldErrors === undefined ? {} : { fieldErrors: error.fieldErrors }),
       },
     },
-    { status: error.status, headers: { 'Cache-Control': 'no-store' } },
+    { status: error.status, headers },
   );
 }

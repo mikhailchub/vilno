@@ -15,6 +15,13 @@
       "when": 1753900100000,
       "tag": "0001_booking_exclusion",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1753900200000,
+      "tag": "0002_email_verification",
+      "breakpoints": true
     }
   ]
 }

@@ -5,12 +5,13 @@ import { getDictionary } from '@/i18n';
 import { requirePageUser } from '@/server/http/require-user';
 import { resolveLocale } from '@/server/locale';
 import { listRooms } from '@/server/services/rooms';
+import { verificationBandState } from '@/server/services/verification';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
 type DashboardPageProps = {
-  searchParams: Promise<{ tz?: string | string[] }>;
+  searchParams: Promise<{ tz?: string | string[]; verified?: string | string[] }>;
 };
 
 export default async function DashboardPage({ searchParams }: DashboardPageProps) {
@@ -18,9 +19,14 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
   const rooms = await listRooms(actor);
   const firstRoom = rooms[0];
   if (firstRoom !== undefined) {
-    const timeZone = (await searchParams).tz;
-    const query = typeof timeZone === 'string' ? `?tz=${encodeURIComponent(timeZone)}` : '';
-    redirect(`/rooms/${firstRoom.id}${query}`);
+    // This is a signpost, not a screen, so anything a caller put on it travels on: `tz` is a
+    // reviewer's zone override and `verified` is a toast that has not been shown yet.
+    const query = await searchParams;
+    const params = new URLSearchParams();
+    if (typeof query.tz === 'string') params.set('tz', query.tz);
+    if (typeof query.verified === 'string') params.set('verified', query.verified);
+    const search = params.toString();
+    redirect(`/rooms/${firstRoom.id}${search === '' ? '' : `?${search}`}`);
   }
 
   // Reached only when the office has no rooms at all. It is still an authenticated screen,
@@ -29,7 +35,12 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
   const dict = getDictionary(locale);
   return (
     <>
-      <AppHeader locale={locale} userName={actor.name} active="schedule" />
+      <AppHeader
+        locale={locale}
+        userName={actor.name}
+        active="schedule"
+        verification={await verificationBandState(actor)}
+      />
       <main className="dashboard-shell">
         <p className="eyebrow">{dict.schedule.roomsUnavailable}</p>
         <h1>{dict.schedule.noConfiguredRooms}</h1>

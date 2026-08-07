@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  addMinutes,
   addOfficeDays,
   durationMinutes,
+  durationSeconds,
   fromOfficeLocal,
   isAlignedToSlot,
   isFuture,
@@ -90,6 +92,39 @@ describe('durationMinutes', () => {
 
   it('is negative for a reversed interval', () => {
     expect(durationMinutes(office(10, 30), office(10, 0))).toBe(-30);
+  });
+});
+
+describe('durationSeconds', () => {
+  it('measures the resend cooldown window', () => {
+    expect(durationSeconds(office(10, 0), office(10, 1))).toBe(60);
+  });
+
+  it('is negative for a reversed interval, so a clock that moved back reads as not elapsed', () => {
+    expect(durationSeconds(office(10, 1), office(10, 0))).toBe(-60);
+  });
+});
+
+describe('addMinutes', () => {
+  it('shifts by an absolute duration', () => {
+    expect(addMinutes(office(10, 0), 60).getTime()).toBe(office(11, 0).getTime());
+  });
+
+  it('leaves the instant it was given alone', () => {
+    const start = office(10, 0);
+    addMinutes(start, 60);
+    expect(start.getTime()).toBe(office(10, 0).getTime());
+  });
+
+  // A token that lasts an hour lasts an hour, DST or not: this is the opposite of
+  // officeMinuteOf, which asks for a wall time and lets the offset land where it lands.
+  it('crosses the spring transition as sixty real minutes, not as a wall-clock hour', () => {
+    // 2026-03-29, Kyiv jumps 03:00 → 04:00 local. 00:30 UTC is 02:30 local, before the jump.
+    const before = new Date(Date.UTC(2026, 2, 29, 0, 30));
+    const after = addMinutes(before, 60);
+
+    expect(after.getTime() - before.getTime()).toBe(60 * 60 * 1000);
+    expect(after.toISOString()).toBe('2026-03-29T01:30:00.000Z');
   });
 });
 

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { getTableConfig } from 'drizzle-orm/pg-core';
 import { describe, expect, it } from 'vitest';
 
-import { bookings, rooms, users } from '@/server/db/schema';
+import { bookings, emailVerificationTokens, rooms, users } from '@/server/db/schema';
 
 // The migrations are the applied truth and src/server/db/schema.ts is what the query
 // builder believes. Nothing in the toolchain generates one from the other, so this test
@@ -57,6 +57,7 @@ function schemaColumns(table: Parameters<typeof getTableConfig>[0]): SqlColumn[]
 
 const initSql = readFileSync('drizzle/0000_init.sql', 'utf8');
 const exclusionSql = readFileSync('drizzle/0001_booking_exclusion.sql', 'utf8');
+const verificationSql = readFileSync('drizzle/0002_email_verification.sql', 'utf8');
 const journal = JSON.parse(readFileSync('drizzle/meta/_journal.json', 'utf8')) as {
   entries: { idx: number; tag: string }[];
 };
@@ -83,6 +84,24 @@ describe('drizzle schema against the applied DDL', () => {
       type: 'timestamp with time zone',
       notNull: true,
     });
+  });
+});
+
+describe('email verification tokens', () => {
+  it('has the same columns in both places', () => {
+    expect(schemaColumns(emailVerificationTokens)).toEqual(
+      parseCreateTable(verificationSql, 'email_verification_tokens'),
+    );
+  });
+
+  it('cascades from the user, so an account taking its links with it needs no code', () => {
+    expect(verificationSql).toMatch(/REFERENCES users\(id\) ON DELETE CASCADE/);
+  });
+
+  it('indexes the newest link per reader, which is what the band and the limit both ask for', () => {
+    expect(verificationSql).toContain(
+      'CREATE INDEX evt_user_idx ON email_verification_tokens (user_id, created_at DESC)',
+    );
   });
 });
 

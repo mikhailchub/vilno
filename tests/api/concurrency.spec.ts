@@ -10,7 +10,7 @@ import {
   type OfficeDate,
 } from '@/domain/time';
 
-import { client, uniqueEmail, type Client } from './support/client';
+import { client, confirmEmail, uniqueEmail, type Client } from './support/client';
 
 interface RoomsPayload {
   rooms: Room[];
@@ -30,10 +30,11 @@ function at(date: OfficeDate, hour: number): string {
 
 async function signedIn(name: string): Promise<Client> {
   const api = client();
-  const created = await api.post('/api/auth/register', {
+  const created = await api.post<{ verifyUrl?: string }>('/api/auth/register', {
     body: { name, email: uniqueEmail(name.toLowerCase()), password: 'suitors-at-the-gate' },
   });
   expect(created.status).toBe(201);
+  expect(await confirmEmail(api, created.body.verifyUrl)).toBe(200);
   return api;
 }
 

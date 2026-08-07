@@ -11,8 +11,10 @@ export type {
   WeekGridColumn,
 } from './types';
 export {
+  addMinutes,
   addOfficeDays,
   durationMinutes,
+  durationSeconds,
   fromOfficeLocal,
   isAlignedToSlot,
   isFuture,

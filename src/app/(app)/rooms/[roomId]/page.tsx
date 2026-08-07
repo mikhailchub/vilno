@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
 
 import { AppHeader } from '@/components/app-header';
+import { ConfirmedToast } from '@/components/verify/confirmed-toast';
 import { RoomRail } from '@/components/schedule/room-rail';
 import { ScheduleView } from '@/components/schedule/schedule-view';
 import {
@@ -25,6 +26,7 @@ import { requirePageUser } from '@/server/http/require-user';
 import { resolveLocale } from '@/server/locale';
 import { listRooms } from '@/server/services/rooms';
 import { listRoomSchedule } from '@/server/services/schedule';
+import { verificationBandState } from '@/server/services/verification';
 import { resolveUserTimeZone } from '@/server/timezone';
 
 export const dynamic = 'force-dynamic';
@@ -35,6 +37,7 @@ type RoomPageProps = {
   searchParams: Promise<{
     minCapacity?: string | string[];
     tz?: string | string[];
+    verified?: string | string[];
     week?: string | string[];
   }>;
 };
@@ -54,12 +57,14 @@ async function scheduleGrid({
   days,
   userTimeZone,
   locale,
+  emailUnconfirmed,
 }: {
   actor: Awaited<ReturnType<typeof requirePageUser>>;
   room: Awaited<ReturnType<typeof listRooms>>[number];
   days: ReturnType<typeof officeWeek>;
   userTimeZone: string;
   locale: Locale;
+  emailUnconfirmed: boolean;
 }): Promise<ReactNode> {
   try {
     const schedule = await listRoomSchedule(actor, room.id, weekRange(days));
@@ -71,6 +76,7 @@ async function scheduleGrid({
         bookings={schedule.bookings}
         currentUserId={actor.id}
         locale={locale}
+        emailUnconfirmed={emailUnconfirmed}
       />
     );
   } catch {
@@ -93,6 +99,7 @@ export default async function RoomPage({ params, searchParams }: RoomPageProps) 
   const minCapacity = capacity.success ? capacity.data : undefined;
   const visibleRooms =
     minCapacity === undefined ? allRooms : await listRooms(actor, { minCapacity });
+  const verification = await verificationBandState(actor);
   const requestedWeek = typeof query.week === 'string' ? parseIsoWeekKey(query.week) : null;
   const days = officeWeek(requestedWeek ?? nowUtc());
   const weekQuery = typeof query.week === 'string' ? query.week : undefined;
@@ -106,11 +113,13 @@ export default async function RoomPage({ params, searchParams }: RoomPageProps) 
   return (
     <main className="app-page" key={timeZone ?? 'timezone-bootstrap'}>
       <TimezoneSync resolved={timeZone} />
+      {query.verified === '1' ? <ConfirmedToast locale={locale} /> : null}
       <AppHeader
         locale={locale}
         userName={actor.name}
         active="schedule"
         scheduleHref={`/rooms/${activeRoom.id}`}
+        verification={verification}
       />
       <section className="app-shell">
         <RoomRail
@@ -152,7 +161,14 @@ export default async function RoomPage({ params, searchParams }: RoomPageProps) 
             {timeZone === null ? (
               <GridSkeleton locale={locale} />
             ) : (
-              await scheduleGrid({ actor, room: activeRoom, days, userTimeZone: timeZone, locale })
+              await scheduleGrid({
+                actor,
+                room: activeRoom,
+                days,
+                userTimeZone: timeZone,
+                locale,
+                emailUnconfirmed: verification !== null,
+              })
             )}
           </ScheduleView>
         </div>

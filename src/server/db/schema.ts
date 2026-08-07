@@ -1,6 +1,6 @@
 import 'server-only';
 
-import { integer, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { boolean, integer, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 
 // The query builder's view of the schema: columns only. The applied truth is the SQL in
 // drizzle/, which also carries the constraints, indexes and the exclusion constraint that
@@ -38,6 +38,20 @@ export const bookings = pgTable('bookings', {
   /** Half-open interval [startAt, endAt): touching bookings do not conflict (§5). */
   startAt: timestamp('start_at', { withTimezone: true }).notNull(),
   endAt: timestamp('end_at', { withTimezone: true }).notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+// Bonus 6. The token is stored as issued rather than as a digest, because the dev mode's
+// whole job is to show the link on screen; drizzle/0002_email_verification.sql carries the
+// reasoning and the limit that comes with it.
+export const emailVerificationTokens = pgTable('email_verification_tokens', {
+  token: text('token').primaryKey(),
+  userId: uuid('user_id').notNull(),
+  /** True only for links the reader asked for; the resend limit counts these alone. */
+  requested: boolean('requested').notNull().default(false),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  /** NULL until the link has been followed; a token is good for exactly one confirmation. */
+  consumedAt: timestamp('consumed_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 

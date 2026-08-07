@@ -1,3 +1,4 @@
+import { Icon } from '@/components/ui/icon';
 import {
   addOfficeDays,
   formatInZone,
@@ -63,7 +64,7 @@ export function WeekNavigation({
         href={roomWeekHref(roomId, isoWeekKey(addOfficeDays(first, -7)), baseQuery)}
         aria-label={dict.schedule.previousWeek}
       >
-        ‹
+        <Icon name="chevron-left" />
       </a>
       <span className="week-navigation__label tabular">
         {dict.schedule.weekLabel(week.slice(5), range)}
@@ -73,7 +74,7 @@ export function WeekNavigation({
         href={roomWeekHref(roomId, isoWeekKey(addOfficeDays(first, 7)), baseQuery)}
         aria-label={dict.schedule.nextWeek}
       >
-        ›
+        <Icon name="chevron-right" />
       </a>
       <a
         className="week-navigation__today"

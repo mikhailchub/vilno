@@ -33,6 +33,7 @@ type WeekGridProps = {
   bookings: readonly ScheduleBooking[];
   currentUserId: string;
   locale: Locale;
+  emailUnconfirmed: boolean;
 };
 
 type GridSkeletonProps = {
@@ -304,6 +305,7 @@ export function WeekGrid({
   bookings,
   currentUserId,
   locale,
+  emailUnconfirmed,
 }: WeekGridProps) {
   const dict = getDictionary(locale);
   const roomName = localizedRoomName(room, locale);
@@ -326,7 +328,13 @@ export function WeekGrid({
   const weekendCollapsed = [saturdayFull, sundayFull].map((full) => !full);
 
   return (
-    <BookingComposer roomId={room.id} roomName={roomName} days={options} locale={locale}>
+    <BookingComposer
+      roomId={room.id}
+      roomName={roomName}
+      days={options}
+      locale={locale}
+      emailUnconfirmed={emailUnconfirmed}
+    >
       <div
         className="schedule-grid"
         id="schedule-grid"

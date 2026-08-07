@@ -12,7 +12,7 @@ import {
   type OfficeDate,
 } from '@/domain/time';
 
-import { BASE_URL, client, uniqueEmail, type Client } from './support/client';
+import { BASE_URL, client, confirmEmail, uniqueEmail, type Client } from './support/client';
 
 interface BookingPayload {
   booking: Omit<BookingView, 'startAt' | 'endAt'> & { startAt: string; endAt: string };
@@ -45,12 +45,15 @@ function at(date: OfficeDate, hour: number, minute = 0): string {
   return officeMinuteOf(date, hour * 60 + minute).toISOString();
 }
 
+/** Registered and confirmed: everything below books, and invariant 11 refuses an account
+ *  that has not followed its link. */
 async function signedIn(): Promise<Client> {
   const api = client();
-  const created = await api.post('/api/auth/register', {
+  const created = await api.post<{ verifyUrl?: string }>('/api/auth/register', {
     body: { name: 'Eurycleia', email: uniqueEmail('eurycleia'), password: 'olive-tree-bed' },
   });
   expect(created.status).toBe(201);
+  expect(await confirmEmail(api, created.body.verifyUrl)).toBe(200);
   return api;
 }
 
