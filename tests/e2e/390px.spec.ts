@@ -46,6 +46,18 @@ test.describe('390px viewport', () => {
     // strip: there is no width to spare for a 250px list of room names next to the grid.
     await expect(page.locator('.room-rail')).toHaveClass(/room-rail--collapsed/);
 
+    // The bell keeps its place in band one at this width — five items in one row — and the
+    // panel it opens belongs to the viewport rather than to the bell, 16px in from each
+    // side. Both are checked here because both are ways the page could start scrolling
+    // sideways, which is the one thing this spec exists to prevent.
+    const bell = page.getByRole('button', { name: /Notifications/ });
+    await expect(bell).toHaveAttribute('aria-expanded', 'false');
+    await bell.click();
+    await expect(page.locator('.notifications__panel')).toBeVisible();
+    expect(await documentFitsViewport(page)).toBe(true);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.notifications__panel')).toHaveCount(0);
+
     // Own vs. someone else's booking is a fill the reader tells apart without a click.
     const ownBooking = page.locator('.booking-card', { hasText: 'Council before departure' });
     const otherBooking = page.locator('.booking-card', { hasText: 'The loom after council' });

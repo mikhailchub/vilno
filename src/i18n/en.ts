@@ -17,6 +17,7 @@ export const en = {
     SLOT_TAKEN: 'Someone booked this slot first. The grid now shows it as taken.',
     ROOM_NOT_FOUND: 'That room is no longer available.',
     BOOKING_NOT_FOUND: 'That booking is already gone.',
+    NOTIFICATION_NOT_FOUND: 'That notification is already gone.',
     RANGE_TOO_LARGE: 'That date range is too large.',
     EMAIL_TAKEN: 'That email address is already registered.',
     INVALID_CREDENTIALS: 'That email or password is not right.',
@@ -134,6 +135,18 @@ export const en = {
     // Inside the create dialog, beside the primary it disables.
     blocked: 'Confirm your email first.',
     blockedAction: 'Send the link again',
+  },
+
+  // End-of-booking notifications (§14, no. 7). The sentence states the fact and stops: it
+  // does not advise the reader to wrap up, and it does not apologise for the room.
+  notifications: {
+    label: 'Notifications',
+    unreadLabel: (unread: number) => `Notifications, ${unread} unread`,
+    title: 'Notifications',
+    empty: 'No notifications.',
+    endsNext: (title: string, time: string, room: string) =>
+      `${title} ends at ${time} — ${room} is taken straight after.`,
+    meta: (room: string, time: string, who: string) => `${room} · ${time} · ${who}`,
   },
 
   schedule: {

@@ -77,6 +77,18 @@ test.describe('weekly schedule', () => {
       page.locator('.booking-card', { hasText: 'Council before departure' }),
     ).toContainText('Odysseus of Ithaca');
 
+    // Band one carries the bell on every authenticated screen. It is a popover, so Escape
+    // closes it and the focus goes back to the button that opened it — nothing is trapped
+    // and nothing behind it is inert.
+    const bell = page.getByRole('button', { name: /Notifications/ });
+    await expect(bell).toHaveAttribute('aria-expanded', 'false');
+    await bell.click();
+    await expect(page.locator('.notifications__panel')).toBeVisible();
+    await expect(bell).toHaveAttribute('aria-expanded', 'true');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.notifications__panel')).toHaveCount(0);
+    await expect(bell).toBeFocused();
+
     const cookieResponse = await page.goto(roomPath);
     expect(cookieResponse).not.toBeNull();
     const cookieServerHtml = await cookieResponse!.text();

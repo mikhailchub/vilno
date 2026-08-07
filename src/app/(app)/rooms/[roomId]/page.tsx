@@ -24,6 +24,7 @@ import {
 import { getDictionary, localizedRoomName } from '@/i18n';
 import { requirePageUser } from '@/server/http/require-user';
 import { resolveLocale } from '@/server/locale';
+import { notificationPanelState } from '@/server/services/notifications';
 import { listRooms } from '@/server/services/rooms';
 import { listRoomSchedule } from '@/server/services/schedule';
 import { verificationBandState } from '@/server/services/verification';
@@ -118,6 +119,8 @@ export default async function RoomPage({ params, searchParams }: RoomPageProps) 
         locale={locale}
         userName={actor.name}
         active="schedule"
+        notifications={await notificationPanelState(actor)}
+        userTimeZone={timeZone}
         scheduleHref={`/rooms/${activeRoom.id}`}
         verification={verification}
       />

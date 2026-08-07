@@ -33,6 +33,12 @@ export const MAX_SERIES_OCCURRENCES = 12;
 export const VERIFICATION_TTL_MINUTES = 60;
 export const VERIFICATION_RESEND_COOLDOWN_SECONDS = 60;
 
+// How many notifications the panel holds (§14, no. 7). The panel scrolls rather than
+// paginates — there is no "older" control and no endpoint behind one — so the list is capped
+// at what a reader would still scroll through, and anything past that has been overtaken by
+// events anyway: every notification is about a booking that has since ended.
+export const NOTIFICATIONS_PANEL_LIMIT = 20;
+
 // /my-bookings page size: small enough to read at a glance, large enough that "load more"
 // stays rare for a normal history.
 export const MY_BOOKINGS_PAGE_SIZE_DEFAULT = 10;

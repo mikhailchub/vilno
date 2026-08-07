@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { getTableConfig } from 'drizzle-orm/pg-core';
 import { describe, expect, it } from 'vitest';
 
-import { bookings, emailVerificationTokens, rooms, users } from '@/server/db/schema';
+import { bookings, emailVerificationTokens, notifications, rooms, users } from '@/server/db/schema';
 
 // The migrations are the applied truth and src/server/db/schema.ts is what the query
 // builder believes. Nothing in the toolchain generates one from the other, so this test
@@ -58,6 +58,7 @@ function schemaColumns(table: Parameters<typeof getTableConfig>[0]): SqlColumn[]
 const initSql = readFileSync('drizzle/0000_init.sql', 'utf8');
 const exclusionSql = readFileSync('drizzle/0001_booking_exclusion.sql', 'utf8');
 const verificationSql = readFileSync('drizzle/0002_email_verification.sql', 'utf8');
+const notificationsSql = readFileSync('drizzle/0003_notifications.sql', 'utf8');
 const journal = JSON.parse(readFileSync('drizzle/meta/_journal.json', 'utf8')) as {
   entries: { idx: number; tag: string }[];
 };
@@ -101,6 +102,38 @@ describe('email verification tokens', () => {
   it('indexes the newest link per reader, which is what the band and the limit both ask for', () => {
     expect(verificationSql).toContain(
       'CREATE INDEX evt_user_idx ON email_verification_tokens (user_id, created_at DESC)',
+    );
+  });
+});
+
+describe('notifications', () => {
+  it('has the same columns in both places', () => {
+    expect(schemaColumns(notifications)).toEqual(
+      parseCreateTable(notificationsSql, 'notifications'),
+    );
+  });
+
+  // The two guarantees of §14, no. 7 are in the DDL and nowhere else, so this is where they
+  // are checked: one row per pair however many tabs poll at once, and no row outliving
+  // either of the bookings it is about.
+  it('cascades from both bookings, which is what a cancellation relies on', () => {
+    expect(notificationsSql).toMatch(
+      /booking_id\s+uuid NOT NULL REFERENCES bookings\(id\)\s+ON DELETE CASCADE/,
+    );
+    expect(notificationsSql).toMatch(
+      /next_booking_id uuid NOT NULL REFERENCES bookings\(id\)\s+ON DELETE CASCADE/,
+    );
+  });
+
+  it('lets one pair be notified about exactly once', () => {
+    expect(notificationsSql).toContain(
+      'CONSTRAINT notifications_once UNIQUE (booking_id, next_booking_id, kind)',
+    );
+  });
+
+  it("indexes the reader's own notifications newest first, which is what the panel reads", () => {
+    expect(notificationsSql).toContain(
+      'CREATE INDEX notifications_user_created_idx ON notifications (user_id, created_at DESC)',
     );
   });
 });

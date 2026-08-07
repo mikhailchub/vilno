@@ -13,17 +13,27 @@ import { Icon } from './icon';
 
 const DISMISS_AFTER_MS = 6000;
 
-export type ToastTone = 'success' | 'warning' | 'danger';
+/**
+ * Three on screen at once, and a fourth drops the oldest. The queue is shared, so the cap is
+ * the screen's rather than any one feature's: a poll that returns four notifications at once
+ * would otherwise stack a column of them up the side of the window.
+ */
+const MAX_VISIBLE = 3;
+
+/** `notice` is not an outcome — it is news arriving unasked, which is what a poll brings. */
+export type ToastTone = 'success' | 'warning' | 'danger' | 'notice';
 
 export interface Toast {
   readonly id: number;
   readonly tone: ToastTone;
   readonly message: string;
+  /** A second, machine-shaped line under the sentence; only some toasts have one. */
+  readonly meta?: string;
 }
 
 export interface ToastQueue {
   readonly toasts: readonly Toast[];
-  push(tone: ToastTone, message: string): void;
+  push(tone: ToastTone, message: string, meta?: string): void;
   dismiss(id: number): void;
 }
 
@@ -38,10 +48,10 @@ function useQueue(): ToastQueue {
   }, []);
 
   const push = useCallback(
-    (tone: ToastTone, message: string) => {
+    (tone: ToastTone, message: string, meta?: string) => {
       lastId.current += 1;
       const id = lastId.current;
-      setToasts((current) => [...current, { id, tone, message }]);
+      setToasts((current) => [...current, { id, tone, message, meta }].slice(-MAX_VISIBLE));
       window.setTimeout(() => dismiss(id), DISMISS_AFTER_MS);
     },
     [dismiss],
@@ -96,7 +106,12 @@ export function ToastViewport({
     <div className="toast-viewport" role="status" aria-live="polite">
       {toasts.map((toast) => (
         <div className={`toast toast--${toast.tone}`} key={toast.id}>
-          <span>{toast.message}</span>
+          <span>
+            {toast.message}
+            {toast.meta === undefined ? null : (
+              <span className="toast__meta tabular">{toast.meta}</span>
+            )}
+          </span>
           <button
             className="toast__dismiss"
             type="button"
