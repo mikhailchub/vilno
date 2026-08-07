@@ -1,6 +1,13 @@
 import { DateTime } from 'luxon';
 
-import { OFFICE_TZ, SLOT_MIN, WORK_END_MIN, WORK_START_MIN } from './constants';
+import {
+  GRID_END_MIN,
+  GRID_START_MIN,
+  OFFICE_TZ,
+  SLOT_MIN,
+  WORK_END_MIN,
+  WORK_START_MIN,
+} from './constants';
 import type { OfficeDate, OfficeLocal, OfficeLocalInput } from './types';
 
 /** The single place the current instant is read; the rest of the code has no clock. */
@@ -75,6 +82,15 @@ export function addOfficeDays(date: OfficeDate, days: number): OfficeDate {
 
 export function officeWorkingWindow(date: OfficeDate): { start: Date; end: Date } {
   return { start: officeMinuteOf(date, WORK_START_MIN), end: officeMinuteOf(date, WORK_END_MIN) };
+}
+
+/**
+ * What the grid draws for one office day: the working window plus the two hours on either
+ * side of it (D25). Nothing may be booked out here — it is the band the reader places the
+ * office day against, and the only thing that reads it is the layout.
+ */
+export function officeGridWindow(date: OfficeDate): { start: Date; end: Date } {
+  return { start: officeMinuteOf(date, GRID_START_MIN), end: officeMinuteOf(date, GRID_END_MIN) };
 }
 
 /** The seven office dates, Monday through Sunday, of the week containing the anchor. */

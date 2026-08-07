@@ -3,7 +3,7 @@ import type { CancelTarget } from '@/components/booking/cancel-booking';
 import { BookingComposer } from '@/components/booking/create-booking';
 import { NewBookingButton } from '@/components/booking/new-booking-button';
 import { SlotButton } from '@/components/booking/slot-button';
-import type { DayOption } from '@/components/booking/types';
+import { slotIsOpen, type DayOption } from '@/components/booking/types';
 import type { Room } from '@/contracts/rooms';
 import type { ScheduleBooking } from '@/contracts/schedule';
 import { overlaps } from '@/domain/overlap';
@@ -11,6 +11,7 @@ import {
   buildWeekGrid,
   durationMinutes,
   formatInZone,
+  GRID_ROWS_PER_DAY,
   nowUtc,
   officeDateOf,
   OFFICE_TZ,
@@ -18,6 +19,7 @@ import {
   toOfficeLocal,
   type Locale,
   type OfficeDate,
+  type WeekGridCell,
   type WeekGridColumn,
 } from '@/domain/time';
 import { getDictionary, localizedRoomName } from '@/i18n';
@@ -41,11 +43,22 @@ type GridSkeletonProps = {
 };
 
 const SKELETON_DAYS = Array.from({ length: 7 }, (_, index) => index);
-const SKELETON_SLOTS = Array.from({ length: 20 }, (_, index) => index);
-const SKELETON_HOURS = Array.from({ length: 10 }, (_, index) => index);
+const SKELETON_SLOTS = Array.from({ length: GRID_ROWS_PER_DAY }, (_, index) => index);
+const SKELETON_HOURS = Array.from({ length: GRID_ROWS_PER_DAY / 2 }, (_, index) => index);
 
 /** Index of the first weekend column: Monday is 0, so Saturday and Sunday are 5 and 6. */
 const FIRST_WEEKEND_DAY = 5;
+
+/**
+ * True when the office window opens or closes at the bottom edge of row `index` — 09:00 and
+ * 19:00, the two boundaries D25 asks for. Read off `bookable` rather than off an hour, so
+ * the rule lands wherever the window is and the grid keeps one source for both facts.
+ */
+function closesAtWindowEdge(cells: readonly WeekGridCell[], index: number): boolean {
+  const row = cells[index];
+  const below = cells[index + 1];
+  return row !== undefined && below !== undefined && row.bookable !== below.bookable;
+}
 
 function bookingPlacement(booking: ScheduleBooking, column: WeekGridColumn) {
   const slot = column.cells.findIndex((cell) => cell.start.getTime() === booking.startAt.getTime());
@@ -162,6 +175,7 @@ function DayColumn({
     >
       {column.cells.map((cell) => {
         const slot = day.slots[cell.slotIndex];
+        const edge = closesAtWindowEdge(column.cells, cell.slotIndex);
         const shift =
           cell.userDateShift === 0 ? null : (
             <span
@@ -172,12 +186,15 @@ function DayColumn({
             </span>
           );
 
-        // A cell is a control only when booking it could succeed: taken and past cells stay
-        // inert markup, so the keyboard never stops on something the server would refuse.
-        return slot !== undefined && slot.free && slot.future ? (
+        // A cell is a control only when booking it could succeed: taken, past and
+        // out-of-hours cells stay inert markup, so the keyboard never stops on something the
+        // server would refuse. The hours outside the window are the same cell, sunken: they
+        // are what the office day is placed against, not something to click (D25).
+        return slotIsOpen(slot) ? (
           <SlotButton
             day={dayIndex}
             slot={cell.slotIndex}
+            edge={edge}
             label={dict.booking.bookSlot(day.label, slot.startLabel, slot.endLabel)}
             key={cell.slotIndex}
           >
@@ -185,7 +202,7 @@ function DayColumn({
           </SlotButton>
         ) : (
           <div
-            className="schedule-slot"
+            className={`schedule-slot${cell.bookable ? '' : ' schedule-slot--closed'}${edge ? ' schedule-slot--edge' : ''}`}
             style={{ gridRow: cell.slotIndex + 1 }}
             key={cell.slotIndex}
           >
@@ -294,6 +311,7 @@ function dayOptions(
         overlaps(cell, { start: booking.startAt, end: booking.endAt }),
       ),
       future: cell.start.getTime() > now.getTime(),
+      bookable: cell.bookable,
     })),
   }));
 }
@@ -316,7 +334,7 @@ export function WeekGrid({
     grid.columns.find((column) => column.officeDate === today) ?? grid.columns[0];
   if (referenceColumn === undefined) throw new RangeError('weekly grid needs at least one day');
   const options = dayOptions(grid, bookings, userTimeZone, now, locale);
-  const hasFreeSlot = options.some((day) => day.slots.some((slot) => slot.free && slot.future));
+  const hasFreeSlot = options.some((day) => day.slots.some(slotIsOpen));
 
   // A weekend is 48px of date unless it holds something, and that is decided here, once, from
   // the week the server already loaded (§9.2, D21): a column that widened when its first chip
@@ -370,7 +388,9 @@ export function WeekGrid({
               .filter((cell) => cell.slotIndex % 2 === 0)
               .map((cell) => (
                 <time
-                  className="time-label"
+                  // A label covers two rows, so the boundary it may sit on is the bottom
+                  // edge of the second one — that is what carries the rule across the gutter.
+                  className={`time-label${closesAtWindowEdge(referenceColumn.cells, cell.slotIndex + 1) ? ' time-label--edge' : ''}`}
                   dateTime={cell.start.toISOString()}
                   style={{ gridRow: `${cell.slotIndex + 1} / span 2` }}
                   key={cell.slotIndex}

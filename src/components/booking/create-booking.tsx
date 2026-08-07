@@ -23,7 +23,7 @@ import { SLOT_MIN, type Locale } from '@/domain/time';
 import { getDictionary } from '@/i18n';
 
 import { CancelBookingDialog, requestCancelBooking, type CancelTarget } from './cancel-booking';
-import type { DayOption } from './types';
+import { slotIsOpen, type DayOption } from './types';
 
 /** How many consecutive cells one booking may cover (§5, invariant 3). */
 const MAX_SLOTS = DURATION_MAX_MINUTES / SLOT_MIN;
@@ -55,19 +55,23 @@ export function useComposer(): Composer | null {
 }
 
 function firstFreeSlot(day: DayOption | undefined): number {
-  return day === undefined ? -1 : day.slots.findIndex((slot) => slot.free && slot.future);
+  return day === undefined ? -1 : day.slots.findIndex(slotIsOpen);
 }
 
 /**
  * The last cell a booking starting at `start` may run to: it stops at the first taken cell,
- * at the end of the office day, or at four hours, whichever comes first. Offering only
+ * at the end of the office window, or at four hours, whichever comes first. Offering only
  * these makes NOT_ALIGNED, DURATION_INVALID and OUTSIDE_WORKING_HOURS unreachable from the
  * interface — the server still checks all three, because the interface is not the guard.
+ *
+ * The walk stops at the first cell outside the working window as well, which since D25 is a
+ * cell the column still draws: the grid is two hours wider than the window at each end.
  */
 function lastReachableSlot(day: DayOption, start: number): number {
   let last = start;
   for (let index = start + 1; index < start + MAX_SLOTS && index < day.slots.length; index += 1) {
-    if (day.slots[index]?.free !== true) break;
+    const candidate = day.slots[index];
+    if (candidate?.free !== true || !candidate.bookable) break;
     last = index;
   }
   return last;
@@ -267,7 +271,7 @@ function CreateBookingDialog({
     .filter(({ index }) => index >= draft.start && index <= lastReachable);
   const startChoices = day.slots
     .map((slot, index) => ({ slot, index }))
-    .filter(({ slot, index }) => (slot.free && slot.future) || index === draft.start);
+    .filter(({ slot, index }) => slotIsOpen(slot) || index === draft.start);
 
   // Arrow functions, not declarations: a hoisted function would lose the narrowing above and
   // have to re-check three values TypeScript already knows are there.

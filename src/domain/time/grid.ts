@@ -1,6 +1,13 @@
 import { DateTime } from 'luxon';
 
-import { OFFICE_TZ, SLOT_MIN, SLOTS_PER_DAY, WORK_START_MIN } from './constants';
+import {
+  GRID_ROWS_PER_DAY,
+  GRID_START_MIN,
+  OFFICE_TZ,
+  SLOT_MIN,
+  WORK_END_MIN,
+  WORK_START_MIN,
+} from './constants';
 import { officeMinuteOf, officeWorkingWindow } from './office';
 import type { OfficeDate, WeekGrid, WeekGridCell, WeekGridColumn } from './types';
 
@@ -21,14 +28,18 @@ function userDateShiftOf(officeDate: OfficeDate, start: Date, userTz: string): -
 }
 
 /**
- * The week as the user sees it: office columns of SLOTS_PER_DAY half-hour cells, each cell a
- * UTC instant plus the day the user's own calendar puts it on. Rendering never recomputes
- * time — it only formats what the grid carries.
+ * The week as the user sees it: office columns of GRID_ROWS_PER_DAY half-hour cells, each
+ * cell a UTC instant plus the day the user's own calendar puts it on. Rendering never
+ * recomputes time — it only formats what the grid carries.
+ *
+ * The column is wider than the working window (D25) and says which of its cells are inside
+ * it. Layout is the only thing that widened: `bookable` is read off the same two constants
+ * invariant 4 is built on, so a cell the grid refuses is a cell the server would refuse too.
  */
 export function buildWeekGrid(p: { days: readonly OfficeDate[]; userTz: string }): WeekGrid {
   const columns: WeekGridColumn[] = p.days.map((officeDate) => {
-    const cells: WeekGridCell[] = Array.from({ length: SLOTS_PER_DAY }, (_, slotIndex) => {
-      const startMinute = WORK_START_MIN + slotIndex * SLOT_MIN;
+    const cells: WeekGridCell[] = Array.from({ length: GRID_ROWS_PER_DAY }, (_, slotIndex) => {
+      const startMinute = GRID_START_MIN + slotIndex * SLOT_MIN;
       const start = officeMinuteOf(officeDate, startMinute);
       return {
         officeDate,
@@ -36,6 +47,7 @@ export function buildWeekGrid(p: { days: readonly OfficeDate[]; userTz: string }
         start,
         end: officeMinuteOf(officeDate, startMinute + SLOT_MIN),
         userDateShift: userDateShiftOf(officeDate, start, p.userTz),
+        bookable: startMinute >= WORK_START_MIN && startMinute + SLOT_MIN <= WORK_END_MIN,
       };
     });
     return { officeDate, cells };

@@ -59,10 +59,15 @@ test.describe('weekly schedule', () => {
     await expect(page.locator('[data-timezone-state="resolved"]')).toContainText(
       'Asia/Tokyo (UTC+9)',
     );
-    await expect(page.locator('.time-label').first()).toHaveText('15:00');
-    await expect(page.locator('.time-label').nth(1)).toHaveText('16:00');
-    await expect(page.locator('.time-label')).toHaveCount(10);
-    await expect(page.locator('.schedule-slot')).toHaveCount(140);
+    await expect(page.locator('.time-label').first()).toHaveText('13:00');
+    await expect(page.locator('.time-label').nth(1)).toHaveText('14:00');
+    await expect(page.locator('.time-label')).toHaveCount(14);
+    await expect(page.locator('.schedule-slot')).toHaveCount(196);
+    // Four rows at each end are drawn and closed: the office day has hours around it to be
+    // an edge against (D25).
+    await expect(
+      page.locator('.schedule-day').first().locator('.schedule-slot--closed'),
+    ).toHaveCount(8);
     await expect(page.locator('.day-head')).toHaveCount(7);
     await expect(page.locator('.day-head').first().locator('strong')).toHaveText('Mon');
     await expect(page.locator('.day-head').first().locator('span')).toHaveText(/\d{2}\.\d{2}/);
@@ -184,8 +189,8 @@ test.describe('weekly schedule', () => {
     await expect(page.locator('[data-timezone-state="resolved"]')).toContainText('Asia/Tokyo', {
       timeout: 10_000,
     });
-    await expect(page.locator('.time-label').first()).toHaveText('15:00');
-    await expect(page.locator('.time-label')).toHaveCount(10);
+    await expect(page.locator('.time-label').first()).toHaveText('13:00');
+    await expect(page.locator('.time-label')).toHaveCount(14);
     expect(consoleProblems).toEqual([]);
   });
 });

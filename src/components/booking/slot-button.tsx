@@ -14,11 +14,14 @@ import { useComposer } from './create-booking';
 export function SlotButton({
   day,
   slot,
+  edge = false,
   label,
   children,
 }: {
   day: number;
   slot: number;
+  /** The office window closes at this row's bottom edge, which is drawn as a rule (D25). */
+  edge?: boolean;
   label: string;
   children?: ReactNode;
 }) {
@@ -29,7 +32,7 @@ export function SlotButton({
   // say the cell is free, and the same string still reaches assistive tech as the name.
   return (
     <button
-      className="schedule-slot schedule-slot--open"
+      className={`schedule-slot schedule-slot--open${edge ? ' schedule-slot--edge' : ''}`}
       style={{ gridRow: slot + 1 }}
       type="button"
       onClick={() => composer?.openSlot(day, slot)}
