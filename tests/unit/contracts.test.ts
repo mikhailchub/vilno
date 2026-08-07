@@ -97,8 +97,10 @@ describe('roomsQuerySchema', () => {
 });
 
 describe('error codes', () => {
-  it('is the closed 18-code list', () => {
-    expect(ERROR_CODES).toHaveLength(18);
+  // Closed on purpose (§8): the count is asserted so that adding a code is a decision
+  // somebody takes, rather than something that happens on the way to shipping a feature.
+  it('is the closed 19-code list', () => {
+    expect(ERROR_CODES).toHaveLength(19);
     expect(new Set(ERROR_CODES).size).toBe(ERROR_CODES.length);
   });
 

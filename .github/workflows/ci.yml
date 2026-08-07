@@ -71,7 +71,14 @@ jobs:
       SESSION_SECRET: ci-secret-not-a-real-one-0123456789
       COOKIE_SECURE: 'false'
       OFFICE_TZ: Europe/Kyiv
-      NOTIFY_BEFORE_MINUTES: '10'
+      # Fourteen days rather than the product default of ten minutes, and only here. The
+      # notification poll fires for a booking ending inside this window, and no HTTP client
+      # can move the clock — a booking starts in the future and lasts at least half an hour,
+      # so with ten minutes the condition is unreachable from outside and the tests §10 asks
+      # for could not run at all. The horizon is configuration by the specification's own
+      # design; the code path under test is the same one either way, and the suite reads this
+      # value and books inside it.
+      NOTIFY_BEFORE_MINUTES: '20160'
       EMAIL_VERIFICATION: dev
       DEFAULT_LOCALE: en
       TEST_BASE_URL: http://localhost:3000

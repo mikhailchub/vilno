@@ -2,7 +2,13 @@
 
 import { useEffect, useState } from 'react';
 
-import { nowUtc, officeDateOf, officeWorkingWindow, type OfficeDate } from '@/domain/time';
+import {
+  GRID_ROWS_PER_DAY,
+  nowUtc,
+  officeDateOf,
+  officeGridWindow,
+  type OfficeDate,
+} from '@/domain/time';
 
 const TICK_MS = 60_000;
 
@@ -25,7 +31,10 @@ export function NowLine({ officeDate }: { officeDate: OfficeDate }) {
 
   if (now === null || officeDateOf(now) !== officeDate) return null;
 
-  const { start, end } = officeWorkingWindow(officeDate);
+  // The band the grid draws, not the working window: since D25 the column starts at 07:00,
+  // so a reader arriving at 08:15 sees the line above the first bookable hour instead of
+  // seeing nothing at all.
+  const { start, end } = officeGridWindow(officeDate);
   if (now.getTime() < start.getTime() || now.getTime() >= end.getTime()) return null;
 
   const fraction = (now.getTime() - start.getTime()) / (end.getTime() - start.getTime());
@@ -33,7 +42,7 @@ export function NowLine({ officeDate }: { officeDate: OfficeDate }) {
   return (
     <div
       className="now-line"
-      style={{ top: `calc(${fraction} * 20 * var(--slot-h))` }}
+      style={{ top: `calc(${fraction} * ${GRID_ROWS_PER_DAY} * var(--slot-h))` }}
       aria-hidden="true"
     />
   );

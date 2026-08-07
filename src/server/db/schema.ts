@@ -1,6 +1,8 @@
 import 'server-only';
 
-import { boolean, integer, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { boolean, integer, jsonb, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+
+import type { NotificationPayload } from '@/contracts/notifications';
 
 // The query builder's view of the schema: columns only. The applied truth is the SQL in
 // drizzle/, which also carries the constraints, indexes and the exclusion constraint that
@@ -53,6 +55,24 @@ export const emailVerificationTokens = pgTable('email_verification_tokens', {
   /** NULL until the link has been followed; a token is good for exactly one confirmation. */
   consumedAt: timestamp('consumed_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+// Bonus 7. Both foreign keys cascade, which is where "never after a cancellation" lives;
+// drizzle/0003_notifications.sql carries the reasoning and the unique constraint that makes
+// a row appear exactly once.
+export const notifications = pgTable('notifications', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull(),
+  /** The reader's own booking, the one about to end. */
+  bookingId: uuid('booking_id').notNull(),
+  /** The booking that takes the room straight after it. */
+  nextBookingId: uuid('next_booking_id').notNull(),
+  kind: text('kind').notNull(),
+  /** Snapshotted when the row is written, so the panel reads one table and no joins. */
+  payload: jsonb('payload').$type<NotificationPayload>().notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  /** NULL until the reader has opened it from the panel. */
+  readAt: timestamp('read_at', { withTimezone: true }),
 });
 
 export type UserRow = typeof users.$inferSelect;

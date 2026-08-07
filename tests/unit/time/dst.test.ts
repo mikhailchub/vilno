@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildWeekGrid, officeWeek, officeWorkingWindow, weekRange } from '@/domain/time';
+import {
+  buildWeekGrid,
+  GRID_ROWS_PER_DAY,
+  officeWeek,
+  officeWorkingWindow,
+  SLOTS_PER_DAY,
+  weekRange,
+} from '@/domain/time';
 
 import { pick } from './helpers';
 
@@ -47,11 +54,12 @@ describe('spring transition week', () => {
     });
   });
 
-  it('still yields exactly 20 slots on every office day', () => {
+  it('still yields exactly 20 bookable slots on every office day', () => {
     const grid = buildWeekGrid({ days: officeWeek(pick(SPRING_WEEK, 0)), userTz: 'Europe/Kyiv' });
-    expect(grid.cells).toHaveLength(140);
+    expect(grid.cells).toHaveLength(7 * GRID_ROWS_PER_DAY);
     for (const column of grid.columns) {
-      expect(column.cells).toHaveLength(20);
+      expect(column.cells).toHaveLength(GRID_ROWS_PER_DAY);
+      expect(column.cells.filter((cell) => cell.bookable)).toHaveLength(SLOTS_PER_DAY);
     }
   });
 
@@ -77,11 +85,12 @@ describe('autumn transition week', () => {
     });
   });
 
-  it('still yields exactly 20 slots on every office day', () => {
+  it('still yields exactly 20 bookable slots on every office day', () => {
     const grid = buildWeekGrid({ days: officeWeek(pick(AUTUMN_WEEK, 0)), userTz: 'Europe/Kyiv' });
-    expect(grid.cells).toHaveLength(140);
+    expect(grid.cells).toHaveLength(7 * GRID_ROWS_PER_DAY);
     for (const column of grid.columns) {
-      expect(column.cells).toHaveLength(20);
+      expect(column.cells).toHaveLength(GRID_ROWS_PER_DAY);
+      expect(column.cells.filter((cell) => cell.bookable)).toHaveLength(SLOTS_PER_DAY);
     }
   });
 });

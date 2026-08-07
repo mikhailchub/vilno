@@ -3,6 +3,21 @@ import type { Dictionary } from './en';
 // Translated against the shape `en.ts` defines. Any key `en` has that this file omits, adds
 // beyond, or nests differently is a `typecheck` failure — there is no `uk` copy of the
 // structure to keep in sync by hand (§9.1).
+
+/**
+ * Ukrainian counts in three forms where English counts in two, so the one place a number
+ * meets a noun in this dictionary picks the form rather than assuming the plural: 1
+ * непрочитане, 2–4 непрочитані, everything else непрочитаних, with the teens taking the last
+ * form whatever their final digit says.
+ */
+function unreadForm(count: number): string {
+  const lastTwo = Math.abs(count) % 100;
+  const last = lastTwo % 10;
+  if (lastTwo >= 11 && lastTwo <= 14) return 'непрочитаних';
+  if (last === 1) return 'непрочитане';
+  if (last >= 2 && last <= 4) return 'непрочитані';
+  return 'непрочитаних';
+}
 export const uk: Dictionary = {
   errors: {
     VALIDATION_FAILED: 'Деякі поля потребують виправлення.',
@@ -14,6 +29,7 @@ export const uk: Dictionary = {
     SLOT_TAKEN: 'Цей слот щойно заброньював хтось інший. Сітка вже показує його як зайнятий.',
     ROOM_NOT_FOUND: 'Цієї кімнати більше немає.',
     BOOKING_NOT_FOUND: 'Це бронювання вже скасовано.',
+    NOTIFICATION_NOT_FOUND: 'Цього сповіщення вже немає.',
     RANGE_TOO_LARGE: 'Цей діапазон дат завеликий.',
     EMAIL_TAKEN: 'Ця електронна адреса вже зареєстрована.',
     INVALID_CREDENTIALS: 'Неправильна електронна адреса або пароль.',
@@ -117,6 +133,18 @@ export const uk: Dictionary = {
     confirmed: 'Пошту підтверджено.',
     blocked: 'Спершу підтвердьте пошту.',
     blockedAction: 'Надіслати посилання ще раз',
+  },
+
+  notifications: {
+    label: 'Сповіщення',
+    unreadLabel: (unread) => `Сповіщення, ${unread} ${unreadForm(unread)}`,
+    title: 'Сповіщення',
+    empty: 'Сповіщень немає.',
+    // «Кімнату Аїд одразу зайнято», а не «Аїд одразу зайнята»: назви кімнат не відмінюються
+    // і мають різний рід, тому предикат стосується слова «кімнату», а не назви.
+    endsNext: (title, time, room) =>
+      `${title} завершується о ${time} — кімнату ${room} одразу зайнято.`,
+    meta: (room, time, who) => `${room} · ${time} · ${who}`,
   },
 
   schedule: {

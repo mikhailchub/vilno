@@ -1,10 +1,12 @@
 import Link from 'next/link';
 
 import { LocaleSwitcher } from '@/components/locale-switcher';
+import { NotificationBell } from '@/components/notifications/bell';
 import { SignOutButton } from '@/components/sign-out-button';
 import { VerificationBand } from '@/components/verify/band';
+import type { NotificationPanelState } from '@/contracts/notifications';
 import type { VerificationBandState } from '@/contracts/verify';
-import type { Locale } from '@/domain/time';
+import { OFFICE_TZ, type Locale } from '@/domain/time';
 import { getDictionary } from '@/i18n';
 import { initialsOf } from '@/lib/initials';
 
@@ -23,18 +25,25 @@ export type Destination = 'schedule' | 'my-bookings';
  *
  * The verification band is rendered here rather than by a page, because "directly under band
  * one, on every authenticated screen" is a fact about band one; a page passes the state it
- * read and does not decide where the band goes.
+ * read and does not decide where the band goes. The bell is here for the same reason, and
+ * both of its props are required: "on every authenticated screen" is then something the
+ * compiler holds a page to rather than something a review has to notice.
  */
 export function AppHeader({
   locale,
   userName,
   active,
+  notifications,
+  userTimeZone,
   scheduleHref = '/dashboard',
   verification = null,
 }: {
   locale: Locale;
   userName: string;
   active: Destination;
+  notifications: NotificationPanelState;
+  /** `null` while the reader's zone is still being resolved (§6.4, path C). */
+  userTimeZone: string | null;
   scheduleHref?: string;
   verification?: VerificationBandState | null;
 }) {
@@ -78,6 +87,14 @@ export function AppHeader({
 
         <div className="app-band__account">
           <LocaleSwitcher locale={locale} />
+          {/* On the very first visit the zone is still unknown and the page is a skeleton
+              anyway; office time is what the panel would say for the one render before the
+              bootstrap refresh, and the server and the browser agree on it. */}
+          <NotificationBell
+            state={notifications}
+            userTimeZone={userTimeZone ?? OFFICE_TZ}
+            locale={locale}
+          />
           <div className="account">
             {/* One fill for everyone: colouring the circle per user would put six unsanctioned
               colours in the header and imply a distinction the product does not make. The

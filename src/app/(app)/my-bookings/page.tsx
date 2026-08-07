@@ -13,6 +13,7 @@ import { getDictionary } from '@/i18n';
 import { requirePageUser } from '@/server/http/require-user';
 import { resolveLocale } from '@/server/locale';
 import { listMyBookings } from '@/server/services/bookings';
+import { notificationPanelState } from '@/server/services/notifications';
 import { listRooms } from '@/server/services/rooms';
 import { verificationBandState } from '@/server/services/verification';
 import { resolveUserTimeZone } from '@/server/timezone';
@@ -94,6 +95,8 @@ export default async function MyBookingsPage({ searchParams }: MyBookingsPagePro
         locale={locale}
         userName={actor.name}
         active="my-bookings"
+        notifications={await notificationPanelState(actor)}
+        userTimeZone={timeZone}
         verification={await verificationBandState(actor)}
       />
       <section className="app-shell">

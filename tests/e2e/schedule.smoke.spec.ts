@@ -59,10 +59,15 @@ test.describe('weekly schedule', () => {
     await expect(page.locator('[data-timezone-state="resolved"]')).toContainText(
       'Asia/Tokyo (UTC+9)',
     );
-    await expect(page.locator('.time-label').first()).toHaveText('15:00');
-    await expect(page.locator('.time-label').nth(1)).toHaveText('16:00');
-    await expect(page.locator('.time-label')).toHaveCount(10);
-    await expect(page.locator('.schedule-slot')).toHaveCount(140);
+    await expect(page.locator('.time-label').first()).toHaveText('13:00');
+    await expect(page.locator('.time-label').nth(1)).toHaveText('14:00');
+    await expect(page.locator('.time-label')).toHaveCount(14);
+    await expect(page.locator('.schedule-slot')).toHaveCount(196);
+    // Four rows at each end are drawn and closed: the office day has hours around it to be
+    // an edge against (D25).
+    await expect(
+      page.locator('.schedule-day').first().locator('.schedule-slot--closed'),
+    ).toHaveCount(8);
     await expect(page.locator('.day-head')).toHaveCount(7);
     await expect(page.locator('.day-head').first().locator('strong')).toHaveText('Mon');
     await expect(page.locator('.day-head').first().locator('span')).toHaveText(/\d{2}\.\d{2}/);
@@ -71,6 +76,18 @@ test.describe('weekly schedule', () => {
     await expect(
       page.locator('.booking-card', { hasText: 'Council before departure' }),
     ).toContainText('Odysseus of Ithaca');
+
+    // Band one carries the bell on every authenticated screen. It is a popover, so Escape
+    // closes it and the focus goes back to the button that opened it — nothing is trapped
+    // and nothing behind it is inert.
+    const bell = page.getByRole('button', { name: /Notifications/ });
+    await expect(bell).toHaveAttribute('aria-expanded', 'false');
+    await bell.click();
+    await expect(page.locator('.notifications__panel')).toBeVisible();
+    await expect(bell).toHaveAttribute('aria-expanded', 'true');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.notifications__panel')).toHaveCount(0);
+    await expect(bell).toBeFocused();
 
     const cookieResponse = await page.goto(roomPath);
     expect(cookieResponse).not.toBeNull();
@@ -184,8 +201,8 @@ test.describe('weekly schedule', () => {
     await expect(page.locator('[data-timezone-state="resolved"]')).toContainText('Asia/Tokyo', {
       timeout: 10_000,
     });
-    await expect(page.locator('.time-label').first()).toHaveText('15:00');
-    await expect(page.locator('.time-label')).toHaveCount(10);
+    await expect(page.locator('.time-label').first()).toHaveText('13:00');
+    await expect(page.locator('.time-label')).toHaveCount(14);
     expect(consoleProblems).toEqual([]);
   });
 });

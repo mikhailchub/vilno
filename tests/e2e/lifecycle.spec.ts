@@ -10,19 +10,18 @@ import { expect, test, type Page } from '@playwright/test';
 // thing that must not move (§6.1).
 const ZONES = [
   {
-    // Kyiv is one hour ahead of Berlin all year: both follow the EU rules, so the office
-    // day opens at 08:00 for this reader whatever the season.
+    // Kyiv is one hour ahead of Berlin all year: both follow the EU rules, so the drawn band
+    // opens at 06:00 for this reader whatever the season — 07:00 office time (D25).
     id: 'Europe/Berlin',
-    firstSlotLabel: /^08:00$/,
+    firstSlotLabel: /^06:00$/,
   },
   {
-    // Los Angeles is normally ten hours behind Kyiv, which puts the start of the office day
-    // on the evening before — the negative `userDateShift` of §6.1. In the two windows a
-    // year where the US has changed clocks and the EU has not, it is nine, and the office
-    // day opens at midnight instead. Both are correct; a fixed 23:00 would be a test that
-    // fails every March.
+    // Los Angeles is normally ten hours behind Kyiv, which puts the top of the band on the
+    // evening before — the negative `userDateShift` of §6.1. In the two windows a year where
+    // the US has changed clocks and the EU has not, it is nine, and the band opens an hour
+    // later instead. Both are correct; a fixed 21:00 would be a test that fails every March.
     id: 'America/Los_Angeles',
-    firstSlotLabel: /^(?:23|00):00$/,
+    firstSlotLabel: /^(?:21|22):00$/,
   },
 ] as const;
 
@@ -158,8 +157,8 @@ for (const zone of ZONES) {
       // 2. The grid is the office week drawn in the reader's own zone.
       await expect(page.locator('[data-timezone-state="resolved"]')).toContainText(zone.id);
       await expect(page.locator('.time-label').first()).toHaveText(zone.firstSlotLabel);
-      await expect(page.locator('.time-label')).toHaveCount(10);
-      await expect(page.locator('.schedule-slot')).toHaveCount(140);
+      await expect(page.locator('.time-label')).toHaveCount(14);
+      await expect(page.locator('.schedule-slot')).toHaveCount(196);
       await expectNoPageOverflowAt390px(page);
 
       // 3. Week navigation, then a booking on a week nothing else has touched.

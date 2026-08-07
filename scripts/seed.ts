@@ -206,6 +206,21 @@ function demoBookings(now: Date): DemoBooking[] {
       startMinute,
       endMinute: startMinute + 30,
     });
+    // The pair the notification bonus is about (§11): a booking running now, and the room
+    // taken by somebody else the moment it ends. Penelope is signed in when the bell fires,
+    // NOTIFY_BEFORE_MINUTES before her half hour is up. Skipped when the follow-on slot
+    // would fall outside the working window, because the seed never writes a row the
+    // product's own invariants would refuse.
+    if (startMinute + 60 <= 19 * 60) {
+      bookings.push({
+        roomSlug: 'hades',
+        userEmail: SEED_USERS[0]!.email,
+        title: 'Ship inspection',
+        date: today,
+        startMinute: startMinute + 30,
+        endMinute: startMinute + 60,
+      });
+    }
   } else {
     console.log('current-time demo omitted: outside an office working day');
   }

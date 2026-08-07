@@ -4,8 +4,10 @@ import { AppHeader } from '@/components/app-header';
 import { getDictionary } from '@/i18n';
 import { requirePageUser } from '@/server/http/require-user';
 import { resolveLocale } from '@/server/locale';
+import { notificationPanelState } from '@/server/services/notifications';
 import { listRooms } from '@/server/services/rooms';
 import { verificationBandState } from '@/server/services/verification';
+import { resolveUserTimeZone } from '@/server/timezone';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -39,6 +41,8 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
         locale={locale}
         userName={actor.name}
         active="schedule"
+        notifications={await notificationPanelState(actor)}
+        userTimeZone={await resolveUserTimeZone((await searchParams).tz)}
         verification={await verificationBandState(actor)}
       />
       <main className="dashboard-shell">
