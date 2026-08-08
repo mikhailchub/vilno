@@ -87,6 +87,13 @@ export const uk: Dictionary = {
     signIn: 'Увійти',
   },
 
+  notFound: {
+    eyebrow: 'Vilno · 404',
+    title: 'Такої сторінки немає',
+    detail: 'Можливо, в адресі помилка, або кімнати, на яку вона вказувала, вже немає.',
+    back: 'До розкладу',
+  },
+
   auth: {
     login: {
       eyebrow: 'З поверненням',

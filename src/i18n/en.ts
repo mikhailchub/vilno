@@ -81,6 +81,13 @@ export const en = {
     signIn: 'Sign in',
   },
 
+  notFound: {
+    eyebrow: 'Vilno · 404',
+    title: 'This page does not exist',
+    detail: 'The address may be mistyped, or the room it named is no longer here.',
+    back: 'Go to the schedule',
+  },
+
   auth: {
     login: {
       eyebrow: 'Welcome back',
